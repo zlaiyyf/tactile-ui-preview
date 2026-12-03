@@ -105,7 +105,7 @@
     if (id === 'sand') {
       // Wait one frame for full-screen flex layout to settle before sizing canvas
       requestAnimationFrame(function () { requestAnimationFrame(initSand3D); });
-    } else if (id === 'melody') {
+    } else if (id === 'handpan' || id === 'kalimba') {
       requestAnimationFrame(resizeRippleCanvas);
     }
   }
@@ -575,17 +575,17 @@
   var handpanRing = document.getElementById('handpan-ring'), kalimbaTinesEl = document.getElementById('kalimba-tines');
   function buildMelody() {
     var notes = scales[currentScale];
-    document.querySelector('#view-handpan [data-note-idx="0"] .note-label').textContent = notes[0].name;
+    document.querySelector('#stage-handpan [data-note-idx="0"] .note-label').textContent = notes[0].name;
     handpanRing.innerHTML = '';
     for (var i = 1; i <= 8; i++) {
       var angle = ((i - 1) / 8) * Math.PI * 2 - Math.PI / 2;
-      var pad = document.createElement('button'); pad.type = 'button'; pad.setAttribute('data-note-idx', String(i)); pad.className = 'tone-field ring-pad';
+      var pad = document.createElement('button'); pad.type = 'button'; pad.setAttribute('data-note-idx', String(i)); pad.setAttribute('data-inst', 'handpan'); pad.className = 'tone-field ring-pad';
       pad.style.left = (50 + Math.cos(angle) * 35.5) + '%'; pad.style.top = (50 + Math.sin(angle) * 35.5) + '%';
       pad.innerHTML = '<span class="note-label">' + notes[i].name + '</span>'; handpanRing.appendChild(pad);
     }
     var order = [7, 5, 3, 1, 0, 2, 4, 6, 8]; kalimbaTinesEl.innerHTML = '';
     order.forEach(function (nIdx, pos) {
-      var tine = document.createElement('button'); tine.type = 'button'; tine.setAttribute('data-note-idx', String(nIdx)); tine.className = 'spring-tine';
+      var tine = document.createElement('button'); tine.type = 'button'; tine.setAttribute('data-note-idx', String(nIdx)); tine.setAttribute('data-inst', 'kalimba'); tine.className = 'spring-tine';
       tine.style.height = (182 - Math.abs(pos - 4) * 14) + 'px'; tine.textContent = notes[nIdx].name; kalimbaTinesEl.appendChild(tine);
     });
   }
@@ -593,15 +593,19 @@
   function pluckPad(pad, cx, cy) {
     if (!pad) return;
     var note = scales[currentScale][Number(pad.getAttribute('data-note-idx'))]; if (!note) return;
+    var inst = pad.getAttribute('data-inst') || activeObject;
     triggerHaptic('light');
-    if (currentInst === 'handpan') { playHandpanNote(note.freq); pad.classList.add('hit'); setTimeout(function () { pad.classList.remove('hit'); }, 150); }
+    if (inst === 'handpan') { playHandpanNote(note.freq); pad.classList.add('hit'); setTimeout(function () { pad.classList.remove('hit'); }, 150); }
     else { playKalimbaNote(note.freq); pad.classList.remove('vibrating'); void pad.offsetWidth; pad.classList.add('vibrating'); }
     ripples.push({ x: cx || window.innerWidth / 2, y: cy || window.innerHeight / 2, rad: 18, alpha: 0.45 });
   }
-  document.getElementById('stage-melody').addEventListener('pointerdown', function (e) {
+  document.getElementById('stage-handpan').addEventListener('pointerdown', function (e) {
     var pad = e.target.closest ? e.target.closest('[data-note-idx]') : null; if (!pad) return;
-    e.preventDefault(); if (currentInst === 'kalimba') { kalimbaSliding = true; lastTineEl = pad; }
-    pluckPad(pad, e.clientX, e.clientY);
+    e.preventDefault(); pluckPad(pad, e.clientX, e.clientY);
+  });
+  document.getElementById('stage-kalimba').addEventListener('pointerdown', function (e) {
+    var pad = e.target.closest ? e.target.closest('[data-note-idx]') : null; if (!pad) return;
+    e.preventDefault(); kalimbaSliding = true; lastTineEl = pad; pluckPad(pad, e.clientX, e.clientY);
   });
   kalimbaTinesEl.addEventListener('pointermove', function (e) {
     if (!kalimbaSliding) return;
@@ -610,19 +614,16 @@
     if (tine && tine !== lastTineEl) { lastTineEl = tine; pluckPad(tine, e.clientX, e.clientY); }
   });
   window.addEventListener('pointerup', function () { kalimbaSliding = false; lastTineEl = null; });
-  var btnFlipInst = document.getElementById('btn-flip-inst');
-  btnFlipInst.addEventListener('click', function () {
-    currentInst = currentInst === 'handpan' ? 'kalimba' : 'handpan';
-    btnFlipInst.textContent = currentInst === 'handpan' ? '切换：胡桃木拇指琴' : '切换：氮化钢空灵鼓';
-    document.getElementById('view-handpan').classList.toggle('active', currentInst === 'handpan');
-    document.getElementById('view-kalimba').classList.toggle('active', currentInst === 'kalimba');
-    triggerHaptic('light');
-  });
-  var btnCycleScale = document.getElementById('btn-cycle-scale');
-  btnCycleScale.addEventListener('click', function () {
+  var btnScaleHandpan = document.getElementById('btn-scale-handpan');
+  var btnScaleKalimba = document.getElementById('btn-scale-kalimba');
+  function cycleScale() {
     scaleIdx = (scaleIdx + 1) % scaleOrder.length; currentScale = scaleOrder[scaleIdx];
-    btnCycleScale.textContent = '调式：' + scaleNames[currentScale]; buildMelody(); triggerHaptic('light');
-  });
+    var txt = '调式：' + scaleNames[currentScale];
+    btnScaleHandpan.textContent = txt; btnScaleKalimba.textContent = txt;
+    buildMelody(); triggerHaptic('light');
+  }
+  btnScaleHandpan.addEventListener('click', cycleScale);
+  btnScaleKalimba.addEventListener('click', cycleScale);
   buildMelody();
 
   // =========================================================
@@ -687,8 +688,15 @@
   btnBowl.addEventListener('pointerdown', function (e) { e.preventDefault(); strikeBowl(); triggerHaptic('medium'); rubTimer = setTimeout(startBowlRub, 260); });
   window.addEventListener('pointerup', stopBowlRub); window.addEventListener('pointercancel', stopBowlRub);
 
-  var meritWords = ['心静 +1', '功德 +1', '好运 +1'], fishStage = document.getElementById('fish-stage');
+  var meritWords = ['心静 +1', '功德 +1', '好运 +1'], meritIdx = 0, meritCount = 0;
+  var fishStage = document.getElementById('fish-stage'), meritEl = document.getElementById('merit-count');
   var fishBtn = document.getElementById('btn-wooden-fish'), fishMallet = document.getElementById('fish-mallet');
+  var btnFishWord = document.getElementById('btn-fish-word');
+  btnFishWord.addEventListener('click', function () {
+    meritIdx = (meritIdx + 1) % meritWords.length;
+    btnFishWord.textContent = '词条：' + meritWords[meritIdx];
+    triggerHaptic('light');
+  });
   fishBtn.addEventListener('pointerdown', function (e) {
     e.preventDefault(); fishMallet.classList.add('striking'); fishBtn.classList.add('struck');
     setTimeout(function () { fishMallet.classList.remove('striking'); fishBtn.classList.remove('struck'); }, 95);
@@ -703,8 +711,9 @@
         o.connect(g).connect(masterOut); o.start(now); o.stop(now + cfg[2] + 0.02);
       });
     }
+    meritCount += 1; meritEl.textContent = String(meritCount);
     var sp = document.createElement('span'); sp.className = 'float-word';
-    sp.textContent = meritWords[Math.floor(Math.random() * meritWords.length)];
+    sp.textContent = meritWords[meritIdx];
     fishStage.appendChild(sp); setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 920);
   });
 
@@ -870,7 +879,7 @@
       chimeEl.style.transform = 'rotate(' + bellAngle.toFixed(2) + 'deg)';
       chimeLowerEl.style.transform = 'rotate(' + stripAngle.toFixed(2) + 'deg)';
     }
-    if (ripples.length > 0 && activeObject === 'melody') {
+    if (ripples.length > 0 && (activeObject === 'handpan' || activeObject === 'kalimba')) {
       rippleCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
       ripples = ripples.filter(function (p) { return p.alpha > 0.01; });
       ripples.forEach(function (p) {
