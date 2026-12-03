@@ -12,7 +12,7 @@
     <header class="top-header">
       <div class="brand-group">
         <h1 class="brand-title">声控百宝箱</h1>
-        <span class="brand-sub">TACTILE STUDIO</span>
+        <span class="brand-sub">ACOUSTIC LAB</span>
       </div>
       <div class="header-actions">
         <span class="counter-pill">解压 <strong id="global-counter">0</strong></span>
@@ -64,9 +64,9 @@
           <div class="chassis-head">
             <div class="chassis-title-wrap">
               <span class="status-dot"></span>
-              <span id="kb-badge" class="mono-text">CNC-12 · 麻将音 (45g)</span>
+              <span id="kb-badge" class="mono-text">CNC-12 · 麻将音 (触底+回弹)</span>
             </div>
-            <span id="kb-last-key" class="mono-text muted-inline">PBT 球帽</span>
+            <span id="kb-last-key" class="mono-text muted-inline">按压/滑动连击</span>
           </div>
 
           <div class="plate-well">
@@ -133,17 +133,20 @@
                 <span class="mono-label">棘轮旋钮</span>
                 <span id="dial-step" class="mono-amber">00</span>
               </div>
-              <div id="rotary-knob" class="knurled-dial">
-                <div id="rotary-indicator" class="dial-face">
-                  <div class="dial-notch"></div>
+              <div class="dial-bezel">
+                <div id="dial-ticks" class="dial-ticks"></div>
+                <div id="rotary-knob" class="knurled-dial">
+                  <div id="rotary-indicator" class="dial-face">
+                    <div class="dial-notch"></div>
+                  </div>
                 </div>
               </div>
-              <span class="deck-hint">手指滑动旋转</span>
+              <span class="deck-hint">上下/转圈滑动</span>
             </div>
 
             <div class="metal-deck center-deck">
               <div class="deck-head full-w">
-                <span class="mono-label">机械快门</span>
+                <span class="mono-label">两段快门</span>
                 <span id="shutter-count" class="mono-amber">000</span>
               </div>
               <div class="shutter-pair">
@@ -154,14 +157,14 @@
                   <button id="btn-shutter-brass" type="button" class="shutter-cap cap-brass" aria-label="黄铜归零"></button>
                 </div>
               </div>
-              <span class="deck-hint">红键咔嚓 · 金键归零</span>
+              <span class="deck-hint">按下咔嚓 · 松手回弹</span>
             </div>
           </div>
 
           <!-- Translucent LDPE Bubble Wrap -->
           <div class="metal-deck">
             <div class="deck-head">
-              <span class="mono-label">无限气泡膜</span>
+              <span class="mono-label">无限气泡膜（支持划屏连捏）</span>
               <button id="btn-refill-bubbles" type="button" class="link-btn">换一张新的</button>
             </div>
             <div class="bubble-sheet">
@@ -181,13 +184,14 @@
             <button type="button" data-rake="3" class="rake-btn chip">三齿深沟</button>
             <button type="button" data-rake="stone" class="rake-btn chip">放置苔石</button>
           </div>
-          <button id="btn-smooth-sand" type="button" class="pill-btn">抚平沙面</button>
+          <button id="btn-smooth-sand" type="button" class="pill-btn">木板抚平</button>
         </div>
 
         <div class="hinoki-frame">
           <div class="hinoki-inner">
             <canvas id="sand-canvas" class="sand-canvas"></canvas>
-            <span class="sand-badge">指尖轻划 · 实时法线光照</span>
+            <div id="sand-sweeper" class="sand-sweeper" aria-hidden="true"></div>
+            <span class="sand-badge">滑动越快沙声越响 · 停手即静</span>
           </div>
         </div>
       </section>
@@ -219,7 +223,7 @@
               </button>
               <div id="handpan-ring" class="handpan-ring"></div>
             </div>
-            <p class="stage-tip">天然五声音阶 · 闭眼乱按都好听</p>
+            <p class="stage-tip">指腹轻拍音舌 · 带自然泛音拍频与指肚触感</p>
           </div>
 
           <div id="view-kalimba" class="inst-view">
@@ -228,7 +232,7 @@
               <div class="steel-bridge"></div>
               <div id="kalimba-tines" class="kalimba-tines"></div>
             </div>
-            <p class="stage-tip">轻拨拉丝弹簧钢片 · 温暖胡桃木共鸣</p>
+            <p class="stage-tip">支持单拨与横滑刮奏（Glissando）</p>
           </div>
         </div>
       </section>
@@ -287,7 +291,7 @@
       <!-- ===================================================== -->
       <section id="panel-zen" class="panel">
         <div class="zen-grid">
-          <!-- Blown Glass Chime -->
+          <!-- Blown Glass Chime (2-segment coupled pendulum) -->
           <div class="zen-card">
             <div class="card-head">
               <span class="card-label">吹制玻璃风铃</span>
@@ -298,34 +302,44 @@
               <div class="glass-bell">
                 <div class="brass-clapper"></div>
               </div>
-              <div class="chime-cord short"></div>
-              <div class="washi-strip"><span>清风来</span></div>
+              <div id="chime-lower" class="chime-lower">
+                <div class="chime-cord short"></div>
+                <div class="washi-strip"><span>清风来</span></div>
+              </div>
             </div>
-            <span class="card-hint">轻拂铃身或开启微风</span>
+            <span class="card-hint">轻拂或划过 · 双节耦合摆动</span>
           </div>
 
-          <!-- Hammered Brass Singing Bowl -->
+          <!-- Hammered Brass Singing Bowl + Suede Mallet -->
           <div class="zen-card">
             <div class="card-head">
               <span class="card-label">锤纹黄铜颂钵</span>
-              <span class="mono-sub-dark">432 Hz</span>
+              <span class="mono-sub-dark">432 Hz 拍频</span>
             </div>
             <div class="bowl-stage">
               <button id="btn-singing-bowl" type="button" class="brass-bowl" aria-label="敲击颂钵">
                 <span class="brass-interior"><span class="serif-label">静心</span></span>
                 <span id="bowl-aura" class="bowl-aura"></span>
               </button>
+              <div id="bowl-mallet" class="bowl-mallet" aria-hidden="true">
+                <div class="mallet-head"></div>
+                <div class="mallet-stick"></div>
+              </div>
             </div>
-            <span class="card-hint">轻敲钵沿 · 悠长泛音</span>
+            <span class="card-hint">轻敲钵沿 · 或长按磨钵共鸣</span>
           </div>
 
-          <!-- Camphor Wooden Fish -->
+          <!-- Camphor Wooden Fish + Striker -->
           <div class="zen-card">
             <div class="card-head">
               <span class="card-label">香樟木鱼</span>
               <span class="mono-sub-dark">累计 <strong id="merit-count">0</strong></span>
             </div>
             <div id="fish-stage" class="fish-stage">
+              <div id="fish-mallet" class="fish-mallet" aria-hidden="true">
+                <div class="fish-mallet-tip"></div>
+                <div class="fish-mallet-rod"></div>
+              </div>
               <button id="btn-wooden-fish" type="button" class="fish-btn" aria-label="敲击木鱼">
                 <svg width="136" height="112" viewBox="0 0 142 118" fill="none" xmlns="http://www.w3.org/2000/svg">
                   <defs>

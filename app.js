@@ -2,7 +2,7 @@
   'use strict';
 
   // =========================================================
-  // 0. Xiaohongshu Native Haptics + Web Audio Spatial Engine
+  // 0. Native Haptics + Spatial Web Audio Engine
   // =========================================================
   var audioCtx = null;
   var masterOut = null;
@@ -18,15 +18,10 @@
     var level = type || 'light';
     var miniTool = window.xhs && window.xhs.miniTool;
     if (miniTool && typeof miniTool.vibrateShort === 'function') {
-      try {
-        miniTool.vibrateShort({ type: level });
-        return;
-      } catch (e) {}
+      try { miniTool.vibrateShort({ type: level }); return; } catch (e) {}
     }
     if (navigator.vibrate) {
-      try {
-        navigator.vibrate(level === 'heavy' ? 18 : level === 'medium' ? 12 : 7);
-      } catch (e2) {}
+      try { navigator.vibrate(level === 'heavy' ? 18 : level === 'medium' ? 11 : 6); } catch (e2) {}
     }
   }
 
@@ -43,13 +38,13 @@
       if (!AC) return null;
       audioCtx = new AC();
       masterOut = audioCtx.createGain();
-      masterOut.gain.value = 0.85;
+      masterOut.gain.value = 0.88;
       masterOut.connect(audioCtx.destination);
 
       echoSend = audioCtx.createGain();
       echoSend.gain.value = 0.34;
       var delay = audioCtx.createDelay(1.0);
-      delay.delayTime.value = 0.32;
+      delay.delayTime.value = 0.31;
       var fb = audioCtx.createGain();
       fb.gain.value = 0.38;
       var lp = audioCtx.createBiquadFilter();
@@ -61,16 +56,12 @@
       fb.connect(delay);
       lp.connect(masterOut);
 
-      var len = audioCtx.sampleRate * 1.4;
+      var len = audioCtx.sampleRate * 1.5;
       noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
       var data = noiseBuffer.getChannelData(0);
-      for (var i = 0; i < len; i++) {
-        data[i] = Math.random() * 2 - 1;
-      }
+      for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
-    if (audioCtx.state === 'suspended') {
-      audioCtx.resume();
-    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
     return audioCtx;
   }
 
@@ -79,22 +70,22 @@
     btnMute.textContent = muted ? '音效关' : '音效开';
     btnMute.setAttribute('aria-pressed', String(muted));
     if (muted && sandGain && audioCtx) {
-      sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.05);
+      sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.04);
     }
   });
 
-  function playNoiseBurst(ctx, now, freq, q, dur, gainVal, filterType) {
+  function playNoiseBurst(ctx, when, freq, q, dur, gainVal, filterType) {
     var src = ctx.createBufferSource();
     src.buffer = noiseBuffer;
     var filter = ctx.createBiquadFilter();
     filter.type = filterType || 'bandpass';
-    filter.frequency.setValueAtTime(freq, now);
-    filter.Q.setValueAtTime(q, now);
+    filter.frequency.setValueAtTime(freq, when);
+    filter.Q.setValueAtTime(q, when);
     var g = ctx.createGain();
-    g.gain.setValueAtTime(gainVal, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    g.gain.setValueAtTime(Math.max(0.0001, gainVal), when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
     src.connect(filter).connect(g).connect(masterOut);
-    src.start(now, Math.random() * 0.5, dur + 0.02);
+    src.start(when, Math.random() * 0.5, dur + 0.02);
   }
 
   // =========================================================
@@ -125,26 +116,20 @@
       });
       moveTabIndicator(btn);
       if (btn.scrollIntoView) {
-        try {
-          btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-        } catch (e) {}
+        try { btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } catch (e) {}
       }
 
       panels.forEach(function (p) {
         p.classList.toggle('active', p.id === 'panel-' + target);
       });
 
-      if (target === 'sand') {
-        requestAnimationFrame(initSand3D);
-      } else if (target === 'melody') {
-        requestAnimationFrame(resizeRippleCanvas);
-      }
+      if (target === 'sand') requestAnimationFrame(initSand3D);
+      if (target === 'melody') requestAnimationFrame(resizeRippleCanvas);
     });
   });
 
   window.addEventListener('resize', function () {
-    var active = document.querySelector('.tab-item.active');
-    moveTabIndicator(active);
+    moveTabIndicator(document.querySelector('.tab-item.active'));
     resizeRippleCanvas();
   });
   requestAnimationFrame(function () {
@@ -152,18 +137,16 @@
   });
 
   // =========================================================
-  // 1. CNC ALUMINUM PBT KEYBOARD
+  // 1. CNC MECHANICAL KEYBOARD (DOWNSTROKE + UPSTROKE + GLIDE)
   // =========================================================
   var currentSwitch = 'mahjong';
   var currentKcTheme = 'retro';
-
   var switchMeta = {
-    mahjong: 'CNC-12 · 麻将音 (45g)',
-    pebble: 'CNC-12 · 石子音 (42g)',
-    blue: 'CNC-12 · 青轴 (55g)',
-    rain: 'CNC-12 · 雨滴音 (38g)'
+    mahjong: 'CNC-12 · 麻将音 (触底+回弹)',
+    pebble: 'CNC-12 · 石子音 (闷脆双段)',
+    blue: 'CNC-12 · 青轴 (清脆段落)',
+    rain: 'CNC-12 · 雨滴音 (清透石膏)'
   };
-
   var kcThemes = {
     retro: {
       chassis: 'linear-gradient(165deg, #d6d3cb 0%, #bab6ac 55%, #a29e94 100%)',
@@ -194,82 +177,74 @@
       accent: { skirt: 'linear-gradient(180deg, #9c7a46, #6d5229)', dish: 'linear-gradient(180deg, #bc975c, #cfa96d)', fg: '#1f180e' }
     }
   };
-
   var keyLayout = [
-    { label: 'ESC', sub: 'Q', type: 'accent' },
-    { label: '01', sub: 'W', type: 'normal' },
-    { label: '02', sub: 'E', type: 'normal' },
-    { label: 'DEL', sub: 'R', type: 'mod' },
-    { label: '03', sub: 'A', type: 'normal' },
-    { label: '04', sub: 'S', type: 'normal' },
-    { label: '05', sub: 'D', type: 'normal' },
-    { label: 'TAB', sub: 'F', type: 'mod' },
-    { label: '06', sub: 'Z', type: 'normal' },
-    { label: '07', sub: 'X', type: 'normal' },
-    { label: '08', sub: 'C', type: 'normal' },
-    { label: 'RET', sub: 'V', type: 'accent' },
+    { label: 'ESC', sub: 'Q', type: 'accent' }, { label: '01', sub: 'W', type: 'normal' },
+    { label: '02', sub: 'E', type: 'normal' }, { label: 'DEL', sub: 'R', type: 'mod' },
+    { label: '03', sub: 'A', type: 'normal' }, { label: '04', sub: 'S', type: 'normal' },
+    { label: '05', sub: 'D', type: 'normal' }, { label: 'TAB', sub: 'F', type: 'mod' },
+    { label: '06', sub: 'Z', type: 'normal' }, { label: '07', sub: 'X', type: 'normal' },
+    { label: '08', sub: 'C', type: 'normal' }, { label: 'RET', sub: 'V', type: 'accent' },
     { label: 'SPACE · 6.25U', sub: '卫星轴', type: 'space' }
   ];
 
-  function playKeySound(type, isSpace) {
+  // Authentic two-phase mechanical switch synthesis (downstroke + topping-out upstroke)
+  function playKeyDown(type, isSpace) {
     var ctx = ensureAudio();
     if (!ctx) return;
     var now = ctx.currentTime;
     var jitter = 0.94 + Math.random() * 0.12;
-    var sp = isSpace ? 0.8 : 1.0;
+    var sp = isSpace ? 0.78 : 1.0;
 
     if (type === 'mahjong') {
-      var osc = ctx.createOscillator();
-      var g = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(160 * jitter * sp, now);
-      osc.frequency.exponentialRampToValueAtTime(64 * sp, now + 0.055);
-      g.gain.setValueAtTime(0.48, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
-      osc.connect(g).connect(masterOut);
-      osc.start(now);
-      osc.stop(now + 0.08);
-      playNoiseBurst(ctx, now, 700 * jitter, 2.3, 0.028, 0.28);
-      playNoiseBurst(ctx, now + 0.006, 2000 * jitter, 1.4, 0.015, 0.1);
+      // Woody PCB cavity thock + PBT cap transient
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(168 * jitter * sp, now);
+      o.frequency.exponentialRampToValueAtTime(62 * sp, now + 0.055);
+      g.gain.setValueAtTime(0.52, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      o.connect(g).connect(masterOut); o.start(now); o.stop(now + 0.085);
+      playNoiseBurst(ctx, now, 680 * jitter * sp, 2.4, 0.026, 0.3);
+      playNoiseBurst(ctx, now + 0.005, 1950 * jitter, 1.6, 0.014, 0.11);
     } else if (type === 'pebble') {
-      [350, 660].forEach(function (f, idx) {
-        var o = ctx.createOscillator();
-        var gg = ctx.createGain();
+      [340, 650].forEach(function (f, idx) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
         o.type = 'sine';
         o.frequency.setValueAtTime(f * jitter * sp, now);
-        o.frequency.exponentialRampToValueAtTime(f * 0.54 * sp, now + 0.036);
-        gg.gain.setValueAtTime(idx === 0 ? 0.35 : 0.18, now);
-        gg.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
-        o.connect(gg).connect(masterOut);
-        o.start(now);
-        o.stop(now + 0.052);
+        o.frequency.exponentialRampToValueAtTime(f * 0.52 * sp, now + 0.036);
+        g.gain.setValueAtTime(idx === 0 ? 0.36 : 0.19, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.048);
+        o.connect(g).connect(masterOut); o.start(now); o.stop(now + 0.052);
       });
-      playNoiseBurst(ctx, now, 1300 * jitter, 2.8, 0.022, 0.24);
+      playNoiseBurst(ctx, now, 1280 * jitter, 2.8, 0.022, 0.25);
     } else if (type === 'blue') {
-      playNoiseBurst(ctx, now, 3400 * jitter, 2.6, 0.018, 0.36);
-      var ping = ctx.createOscillator();
-      var pg = ctx.createGain();
-      ping.type = 'square';
-      ping.frequency.setValueAtTime(2200 * jitter, now);
-      ping.frequency.exponentialRampToValueAtTime(880, now + 0.018);
-      pg.gain.setValueAtTime(0.11, now);
-      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
-      ping.connect(pg).connect(masterOut);
-      ping.start(now);
-      ping.stop(now + 0.022);
-      playNoiseBurst(ctx, now + 0.012, 950 * sp, 1.5, 0.025, 0.18);
+      // Tactile click jacket snap + bottom-out 11ms later
+      playNoiseBurst(ctx, now, 3600 * jitter, 2.8, 0.015, 0.38);
+      var p = ctx.createOscillator(), pg = ctx.createGain();
+      p.type = 'square'; p.frequency.setValueAtTime(2350 * jitter, now); p.frequency.exponentialRampToValueAtTime(920, now + 0.016);
+      pg.gain.setValueAtTime(0.11, now); pg.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+      p.connect(pg).connect(masterOut); p.start(now); p.stop(now + 0.02);
+      playNoiseBurst(ctx, now + 0.011, 920 * sp, 1.7, 0.024, 0.22);
     } else {
-      var ro = ctx.createOscillator();
-      var rg = ctx.createGain();
+      var ro = ctx.createOscillator(), rg = ctx.createGain();
       ro.type = 'sine';
-      ro.frequency.setValueAtTime(760 * jitter * sp, now);
-      ro.frequency.exponentialRampToValueAtTime(1420 * jitter * sp, now + 0.032);
-      rg.gain.setValueAtTime(0.22, now);
-      rg.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
-      ro.connect(rg).connect(masterOut);
-      ro.start(now);
-      ro.stop(now + 0.06);
-      playNoiseBurst(ctx, now, 1800 * jitter, 3.0, 0.016, 0.14);
+      ro.frequency.setValueAtTime(740 * jitter * sp, now);
+      ro.frequency.exponentialRampToValueAtTime(1440 * jitter * sp, now + 0.03);
+      rg.gain.setValueAtTime(0.24, now); rg.gain.exponentialRampToValueAtTime(0.001, now + 0.052);
+      ro.connect(rg).connect(masterOut); ro.start(now); ro.stop(now + 0.058);
+      playNoiseBurst(ctx, now, 1750 * jitter, 3.0, 0.016, 0.14);
+    }
+  }
+
+  function playKeyUp(type, isSpace) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    var sp = isSpace ? 0.85 : 1.0;
+    // Soft higher-pitched stem top-out click
+    playNoiseBurst(ctx, now, (type === 'blue' ? 2800 : 1900) * sp, 2.6, 0.014, 0.11);
+    if (isSpace) {
+      playNoiseBurst(ctx, now + 0.004, 720, 2.0, 0.018, 0.09);
     }
   }
 
@@ -277,6 +252,26 @@
   var kbChassis = document.getElementById('kb-chassis');
   var kbBadge = document.getElementById('kb-badge');
   var kbLastKey = document.getElementById('kb-last-key');
+  var kbSliding = false;
+  var activeSlideKey = null;
+
+  function pressKeyEl(btn) {
+    if (!btn || btn.classList.contains('pressed')) return;
+    var isSpace = btn.getAttribute('data-space') === '1';
+    btn.classList.add('pressed');
+    btn.parentElement.classList.add('lit');
+    playKeyDown(currentSwitch, isSpace);
+    bumpCounter(isSpace ? 'heavy' : currentSwitch === 'rain' ? 'light' : 'medium');
+    kbLastKey.textContent = '触发: ' + btn.getAttribute('data-label');
+  }
+
+  function releaseKeyEl(btn) {
+    if (!btn || !btn.classList.contains('pressed')) return;
+    var isSpace = btn.getAttribute('data-space') === '1';
+    btn.classList.remove('pressed');
+    btn.parentElement.classList.remove('lit');
+    playKeyUp(currentSwitch, isSpace);
+  }
 
   function renderKeycaps() {
     var theme = kcThemes[currentKcTheme];
@@ -289,239 +284,316 @@
     keyLayout.forEach(function (k) {
       var isSpace = k.type === 'space';
       var pal = k.type === 'accent' ? theme.accent : k.type === 'mod' ? theme.mod : theme.normal;
-
       var slot = document.createElement('div');
       slot.className = 'key-slot' + (isSpace ? ' space-slot' : '');
 
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'pbt-key';
+      btn.setAttribute('data-space', isSpace ? '1' : '0');
+      btn.setAttribute('data-label', k.label);
       btn.style.background = pal.skirt;
 
       var dish = document.createElement('div');
       dish.className = 'pbt-dish';
       dish.style.background = pal.dish;
       dish.style.color = pal.fg;
-
-      var spanMain = document.createElement('span');
-      spanMain.className = 'k-main';
-      spanMain.textContent = k.label;
-      var spanSub = document.createElement('span');
-      spanSub.className = 'k-sub';
-      spanSub.textContent = k.sub;
-      dish.appendChild(spanMain);
-      dish.appendChild(spanSub);
+      dish.innerHTML = '<span class="k-main">' + k.label + '</span><span class="k-sub">' + k.sub + '</span>';
       btn.appendChild(dish);
-
-      function pressDown(e) {
-        if (e && e.cancelable) e.preventDefault();
-        if (btn.classList.contains('pressed')) return;
-        btn.classList.add('pressed');
-        slot.classList.add('lit');
-        playKeySound(currentSwitch, isSpace);
-        bumpCounter(isSpace ? 'heavy' : currentSwitch === 'rain' ? 'light' : 'medium');
-        kbLastKey.textContent = '触发: ' + k.label;
-      }
-      function pressUp() {
-        btn.classList.remove('pressed');
-        slot.classList.remove('lit');
-      }
-
-      btn.addEventListener('pointerdown', pressDown);
-      btn.addEventListener('pointerup', pressUp);
-      btn.addEventListener('pointerleave', pressUp);
-      btn.addEventListener('pointercancel', pressUp);
-
       slot.appendChild(btn);
       keycapGrid.appendChild(slot);
     });
   }
 
+  keycapGrid.addEventListener('pointerdown', function (e) {
+    var btn = e.target.closest ? e.target.closest('.pbt-key') : null;
+    if (!btn) return;
+    e.preventDefault();
+    kbSliding = true;
+    activeSlideKey = btn;
+    pressKeyEl(btn);
+  });
+  keycapGrid.addEventListener('pointermove', function (e) {
+    if (!kbSliding) return;
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    var btn = el && el.closest ? el.closest('.pbt-key') : null;
+    if (btn !== activeSlideKey) {
+      if (activeSlideKey) releaseKeyEl(activeSlideKey);
+      activeSlideKey = btn;
+      if (btn) pressKeyEl(btn);
+    }
+  });
+  function stopKbSlide() {
+    kbSliding = false;
+    if (activeSlideKey) { releaseKeyEl(activeSlideKey); activeSlideKey = null; }
+  }
+  window.addEventListener('pointerup', stopKbSlide);
+  window.addEventListener('pointercancel', stopKbSlide);
+
   Array.prototype.forEach.call(document.querySelectorAll('.sw-btn'), function (btn) {
     btn.addEventListener('click', function () {
       currentSwitch = btn.getAttribute('data-switch');
-      Array.prototype.forEach.call(document.querySelectorAll('.sw-btn'), function (b) {
-        b.classList.toggle('active', b === btn);
-      });
+      Array.prototype.forEach.call(document.querySelectorAll('.sw-btn'), function (b) { b.classList.toggle('active', b === btn); });
       kbBadge.textContent = switchMeta[currentSwitch];
-      playKeySound(currentSwitch, false);
+      playKeyDown(currentSwitch, false);
+      setTimeout(function () { playKeyUp(currentSwitch, false); }, 90);
       triggerHaptic('light');
     });
   });
-
   Array.prototype.forEach.call(document.querySelectorAll('.kc-theme-btn'), function (btn) {
     btn.addEventListener('click', function () {
       currentKcTheme = btn.getAttribute('data-theme');
-      Array.prototype.forEach.call(document.querySelectorAll('.kc-theme-btn'), function (b) {
-        b.classList.toggle('active', b === btn);
-      });
+      Array.prototype.forEach.call(document.querySelectorAll('.kc-theme-btn'), function (b) { b.classList.toggle('active', b === btn); });
       renderKeycaps();
       triggerHaptic('light');
     });
   });
-
   renderKeycaps();
 
   // =========================================================
-  // 2. INDUSTRIAL METAL FIDGET DECK (INERTIAL DIAL + TOGGLES)
+  // 2. INDUSTRIAL METAL FIDGET DECK
   // =========================================================
   function playToggleSnap(isOn) {
     var ctx = ensureAudio();
     if (!ctx) return;
     var now = ctx.currentTime;
-    playNoiseBurst(ctx, now, isOn ? 2600 : 1950, 3.2, 0.014, 0.38);
-    playNoiseBurst(ctx, now + 0.017, isOn ? 1150 : 860, 2.4, 0.022, 0.3);
+    // Stage 1: metallic spring load click
+    playNoiseBurst(ctx, now, isOn ? 2900 : 2100, 3.6, 0.012, 0.34);
+    // Stage 2: heavy mechanical snap-over + panel thump
+    playNoiseBurst(ctx, now + 0.019, isOn ? 1250 : 880, 2.2, 0.024, 0.34);
+    var thump = ctx.createOscillator(), tg = ctx.createGain();
+    thump.type = 'triangle';
+    thump.frequency.setValueAtTime(isOn ? 210 : 165, now + 0.019);
+    thump.frequency.exponentialRampToValueAtTime(70, now + 0.052);
+    tg.gain.setValueAtTime(0.24, now + 0.019);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.056);
+    thump.connect(tg).connect(masterOut);
+    thump.start(now + 0.019); thump.stop(now + 0.06);
   }
 
   var chromeToggles = Array.prototype.slice.call(document.querySelectorAll('.chrome-toggle'));
   var toggleCountLabel = document.getElementById('toggle-count-label');
   chromeToggles.forEach(function (sw) {
-    sw.addEventListener('pointerdown', function (e) {
-      e.preventDefault();
-      var next = sw.getAttribute('data-on') !== 'true';
-      sw.setAttribute('data-on', String(next));
-      sw.parentElement.querySelector('.jewel-led').classList.toggle('on', next);
+    var startY = 0;
+    var toggledThisGesture = false;
+    function setToggle(val) {
+      if ((sw.getAttribute('data-on') === 'true') === val) return;
+      sw.setAttribute('data-on', String(val));
+      sw.parentElement.querySelector('.jewel-led').classList.toggle('on', val);
       var count = chromeToggles.filter(function (el) { return el.getAttribute('data-on') === 'true'; }).length;
       toggleCountLabel.textContent = count + ' / 4 ON';
-      playToggleSnap(next);
+      playToggleSnap(val);
       bumpCounter('heavy');
+    }
+    sw.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      startY = e.clientY;
+      toggledThisGesture = false;
+      if (sw.setPointerCapture) sw.setPointerCapture(e.pointerId);
+    });
+    sw.addEventListener('pointermove', function (e) {
+      if (toggledThisGesture) return;
+      var dy = e.clientY - startY;
+      if (dy < -12) { setToggle(true); toggledThisGesture = true; }
+      else if (dy > 12) { setToggle(false); toggledThisGesture = true; }
+    });
+    sw.addEventListener('pointerup', function () {
+      if (!toggledThisGesture) setToggle(sw.getAttribute('data-on') !== 'true');
     });
   });
 
-  // Silky Spring-Damped Inertial Rotary Encoder
+  // Build 24 radial bezel ticks for Rotary Encoder
+  var dialTicksEl = document.getElementById('dial-ticks');
+  for (var tIdx = 0; tIdx < 24; tIdx++) {
+    var tk = document.createElement('span');
+    tk.className = 'dial-tick' + (tIdx % 6 === 0 ? ' major' : '');
+    tk.style.transform = 'rotate(' + (tIdx * 15) + 'deg)';
+    dialTicksEl.appendChild(tk);
+  }
+
+  // Dual-mode Inertial Rotary Encoder (supports circular turn AND vertical thumb-drag)
   var rotaryKnob = document.getElementById('rotary-knob');
   var rotaryIndicator = document.getElementById('rotary-indicator');
   var dialStepEl = document.getElementById('dial-step');
-  var dialTargetDeg = 0;
-  var dialCurrentDeg = 0;
-  var dialStep = 0;
-  var draggingDial = false;
-  var lastPtrAngle = 0;
+  var dialTargetDeg = 0, dialCurrentDeg = 0, dialStep = 0;
+  var draggingDial = false, lastDialX = 0, lastDialY = 0;
 
-  function ptrAngle(e) {
-    var r = rotaryKnob.getBoundingClientRect();
-    return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * (180 / Math.PI);
+  function playDetentClick() {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    // Crisp steel ball-bearing detent ping + subtle body tick
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(3600 + Math.random() * 280, now);
+    o.frequency.exponentialRampToValueAtTime(1400, now + 0.008);
+    g.gain.setValueAtTime(0.16, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.011);
+    o.connect(g).connect(masterOut); o.start(now); o.stop(now + 0.012);
+    playNoiseBurst(ctx, now, 2800, 4.5, 0.007, 0.22);
   }
 
-  rotaryKnob.addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    draggingDial = true;
-    if (rotaryKnob.setPointerCapture) rotaryKnob.setPointerCapture(e.pointerId);
-    lastPtrAngle = ptrAngle(e);
-  });
-
-  rotaryKnob.addEventListener('pointermove', function (e) {
-    if (!draggingDial) return;
-    var ang = ptrAngle(e);
-    var diff = ang - lastPtrAngle;
-    if (diff > 180) diff -= 360;
-    if (diff < -180) diff += 360;
-    lastPtrAngle = ang;
-    dialTargetDeg += diff;
-
+  function advanceDial(deltaDeg) {
+    dialTargetDeg += deltaDeg;
     var newStep = Math.round(dialTargetDeg / 15);
     if (newStep !== dialStep) {
       dialStep = newStep;
       var display = ((dialStep % 24) + 24) % 24;
       dialStepEl.textContent = (display < 10 ? '0' : '') + display;
-      var ctx = ensureAudio();
-      if (ctx) playNoiseBurst(ctx, ctx.currentTime, 2900 + Math.random() * 260, 4.2, 0.008, 0.24);
+      playDetentClick();
       bumpCounter('light');
     }
-  });
+  }
 
+  rotaryKnob.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    draggingDial = true;
+    lastDialX = e.clientX;
+    lastDialY = e.clientY;
+    if (rotaryKnob.setPointerCapture) rotaryKnob.setPointerCapture(e.pointerId);
+  });
+  rotaryKnob.addEventListener('pointermove', function (e) {
+    if (!draggingDial) return;
+    var r = rotaryKnob.getBoundingClientRect();
+    var cx = r.left + r.width / 2;
+    var cy = r.top + r.height / 2;
+    var dist = Math.sqrt((e.clientX - cx) * (e.clientX - cx) + (e.clientY - cy) * (e.clientY - cy));
+    var dx = e.clientX - lastDialX;
+    var dy = e.clientY - lastDialY;
+    lastDialX = e.clientX;
+    lastDialY = e.clientY;
+    // Far from center: circular twist; near center: smooth vertical/horizontal drag
+    if (dist > 24) {
+      var prevA = Math.atan2((e.clientY - dy) - cy, (e.clientX - dx) - cx) * (180 / Math.PI);
+      var currA = Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
+      var diff = currA - prevA;
+      if (diff > 180) diff -= 360;
+      if (diff < -180) diff += 360;
+      advanceDial(diff);
+    } else {
+      advanceDial((dx - dy) * 1.4);
+    }
+  });
   function releaseDial() {
     if (!draggingDial) return;
     draggingDial = false;
-    // Snap cleanly to nearest 15-degree detent with silky spring
     dialTargetDeg = Math.round(dialTargetDeg / 15) * 15;
   }
   rotaryKnob.addEventListener('pointerup', releaseDial);
   rotaryKnob.addEventListener('pointercancel', releaseDial);
+  rotaryKnob.addEventListener('wheel', function (e) {
+    e.preventDefault();
+    advanceDial(e.deltaY > 0 ? 15 : -15);
+  }, { passive: false });
 
-  // Bubble Wrap
+  // Two-stage Mechanical Camera Shutter (Down = Curtain Snap, Up = Spring Return)
+  var expCount = 0;
+  var shutterCountEl = document.getElementById('shutter-count');
+  function bindShutter(btn, isRed) {
+    btn.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      btn.classList.add('pressed');
+      if (isRed) {
+        expCount += 1;
+        var s = String(expCount);
+        while (s.length < 3) s = '0' + s;
+        shutterCountEl.textContent = s;
+      } else {
+        expCount = 0;
+        shutterCountEl.textContent = '000';
+      }
+      var ctx = ensureAudio();
+      if (ctx) {
+        var now = ctx.currentTime;
+        // Curtain 1 + Mirror slap + Curtain 2
+        playNoiseBurst(ctx, now, isRed ? 3000 : 1900, 2.5, 0.014, 0.34);
+        playNoiseBurst(ctx, now + 0.026, isRed ? 1350 : 920, 1.7, 0.028, 0.36);
+      }
+      bumpCounter(isRed ? 'heavy' : 'medium');
+    });
+    function releaseShutter() {
+      if (!btn.classList.contains('pressed')) return;
+      btn.classList.remove('pressed');
+      var ctx = ensureAudio();
+      if (ctx) playNoiseBurst(ctx, ctx.currentTime, 2400, 3.0, 0.012, 0.12);
+    }
+    btn.addEventListener('pointerup', releaseShutter);
+    btn.addEventListener('pointerleave', releaseShutter);
+    btn.addEventListener('pointercancel', releaseShutter);
+  }
+  bindShutter(document.getElementById('btn-shutter-red'), true);
+  bindShutter(document.getElementById('btn-shutter-brass'), false);
+
+  // Swipe-to-Pop Realistic LDPE Bubble Wrap
   var bubbleGrid = document.getElementById('bubble-grid');
+  var bubbleDragging = false;
+
+  function popBubbleEl(b) {
+    if (!b || b.classList.contains('popped')) return;
+    b.classList.add('popped');
+    var ring = document.createElement('span');
+    ring.className = 'pop-burst';
+    b.appendChild(ring);
+    setTimeout(function () { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 280);
+
+    var ctx = ensureAudio();
+    if (ctx) {
+      var now = ctx.currentTime;
+      var base = 220 + Math.random() * 190;
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(base, now);
+      o.frequency.exponentialRampToValueAtTime(base * 3.1, now + 0.018);
+      g.gain.setValueAtTime(0.38, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+      o.connect(g).connect(masterOut); o.start(now); o.stop(now + 0.028);
+      playNoiseBurst(ctx, now + 0.004, 2400 + Math.random() * 600, 1.5, 0.016, 0.24);
+    }
+    bumpCounter('medium');
+    if (!bubbleGrid.querySelector('.real-bubble:not(.popped)')) {
+      setTimeout(buildBubbles, 650);
+    }
+  }
+
   function buildBubbles() {
     bubbleGrid.innerHTML = '';
     for (var i = 0; i < 18; i++) {
-      (function () {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'real-bubble';
-        b.setAttribute('aria-label', '气泡');
-        b.addEventListener('pointerdown', function (e) {
-          e.preventDefault();
-          if (b.classList.contains('popped')) return;
-          b.classList.add('popped');
-          var ctx = ensureAudio();
-          if (ctx) {
-            var now = ctx.currentTime;
-            var base = 240 + Math.random() * 170;
-            var osc = ctx.createOscillator();
-            var g = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(base, now);
-            osc.frequency.exponentialRampToValueAtTime(base * 2.7, now + 0.022);
-            g.gain.setValueAtTime(0.34, now);
-            g.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
-            osc.connect(g).connect(masterOut);
-            osc.start(now);
-            osc.stop(now + 0.035);
-            playNoiseBurst(ctx, now + 0.006, 2000, 1.8, 0.014, 0.18);
-          }
-          bumpCounter('medium');
-          if (!bubbleGrid.querySelector('.real-bubble:not(.popped)')) {
-            setTimeout(buildBubbles, 650);
-          }
-        });
-        bubbleGrid.appendChild(b);
-      })();
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'real-bubble';
+      b.setAttribute('aria-label', '气泡');
+      bubbleGrid.appendChild(b);
     }
   }
+  bubbleGrid.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest ? e.target.closest('.real-bubble') : null;
+    if (!b) return;
+    e.preventDefault();
+    bubbleDragging = true;
+    popBubbleEl(b);
+  });
+  bubbleGrid.addEventListener('pointermove', function (e) {
+    if (!bubbleDragging) return;
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    var b = el && el.closest ? el.closest('.real-bubble') : null;
+    if (b) popBubbleEl(b);
+  });
+  window.addEventListener('pointerup', function () { bubbleDragging = false; });
   document.getElementById('btn-refill-bubbles').addEventListener('click', buildBubbles);
   buildBubbles();
 
-  // Shutters
-  var expCount = 0;
-  var shutterCountEl = document.getElementById('shutter-count');
-  function playShutter(heavy) {
-    var ctx = ensureAudio();
-    if (!ctx) return;
-    var now = ctx.currentTime;
-    playNoiseBurst(ctx, now, heavy ? 2800 : 1700, 2.2, 0.015, 0.34);
-    playNoiseBurst(ctx, now + 0.03, heavy ? 1350 : 920, 1.6, 0.03, 0.36);
-  }
-  document.getElementById('btn-shutter-red').addEventListener('pointerdown', function () {
-    expCount += 1;
-    var s = String(expCount);
-    while (s.length < 3) s = '0' + s;
-    shutterCountEl.textContent = s;
-    playShutter(true);
-    bumpCounter('heavy');
-  });
-  document.getElementById('btn-shutter-brass').addEventListener('pointerdown', function () {
-    expCount = 0;
-    shutterCountEl.textContent = '000';
-    playShutter(false);
-    bumpCounter('medium');
-  });
-
   // =========================================================
-  // 3. 3D HEIGHTFIELD NORMAL-LIT ZEN SAND GARDEN
+  // 3. 3D HEIGHTFIELD ZEN SAND (VELOCITY AUDIO + SWEEP RESET)
   // =========================================================
   var sandCanvas = document.getElementById('sand-canvas');
   var sandCtx = sandCanvas.getContext('2d');
+  var sandSweeper = document.getElementById('sand-sweeper');
   var sandInit = false;
   var sw = 0, sh = 0;
-  var heightMap = null;
-  var grainMap = null;
-  var imgData = null;
-  var rakeMode = '5';
-  var raking = false;
-  var lastPt = null;
-  var stones = [];
-  var sandSrc = null;
-  var sandGain = null;
+  var heightMap = null, grainMap = null, imgData = null;
+  var rakeMode = '5', raking = false, lastPt = null, stones = [];
+  var sandSrc = null, sandFilter = null, sandGain = null;
+  var sandSpeedDecayTimer = null;
 
   function resetHeightField() {
     for (var y = 0; y < sh; y++) {
@@ -547,11 +619,11 @@
       var row = y * sw;
       for (var x = minX; x <= maxX; x++) {
         var idx = row + x;
-        var dx = (heightMap[idx + 1] - heightMap[idx - 1]) * 1.45;
-        var dy = (heightMap[idx + sw] - heightMap[idx - sw]) * 1.45;
+        var dx = (heightMap[idx + 1] - heightMap[idx - 1]) * 1.5;
+        var dy = (heightMap[idx + sw] - heightMap[idx - sw]) * 1.5;
         var invLen = 1 / Math.sqrt(dx * dx + dy * dy + 1);
         var dot = (-dx * invLen) * lx + (-dy * invLen) * ly + invLen * lz;
-        var shade = 0.74 + Math.max(-0.42, Math.min(0.45, dot)) * 0.62;
+        var shade = 0.74 + Math.max(-0.42, Math.min(0.46, dot)) * 0.64;
         var grain = (grainMap[idx] - 0.5) * 18;
         var p = idx * 4;
         d[p] = Math.max(0, Math.min(255, baseR * shade + grain));
@@ -567,30 +639,45 @@
   function drawAllStones() {
     stones.forEach(function (s) {
       sandCtx.save();
+      sandCtx.translate(s.x, s.y);
+      sandCtx.rotate(s.rot);
+
+      // Grounded directional shadow
       sandCtx.beginPath();
-      sandCtx.ellipse(s.x + 5, s.y + 6, s.r * 1.06, s.r * 0.82, s.rot, 0, Math.PI * 2);
-      sandCtx.fillStyle = 'rgba(42, 34, 24, 0.38)';
+      sandCtx.ellipse(5, 6, s.r * 1.08, s.r * 0.82, 0, 0, Math.PI * 2);
+      sandCtx.fillStyle = 'rgba(42, 34, 24, 0.42)';
       sandCtx.fill();
 
-      var grad = sandCtx.createRadialGradient(s.x - s.r * 0.32, s.y - s.r * 0.34, s.r * 0.1, s.x, s.y, s.r * 1.15);
-      grad.addColorStop(0, '#8d8980');
-      grad.addColorStop(0.55, '#595650');
-      grad.addColorStop(1, '#33312e');
+      // Organic faceted granite contour
       sandCtx.beginPath();
-      sandCtx.ellipse(s.x, s.y, s.r, s.r * 0.78, s.rot, 0, Math.PI * 2);
+      var pts = 9;
+      for (var i = 0; i <= pts; i++) {
+        var a = (i / pts) * Math.PI * 2;
+        var radX = s.r * (0.9 + 0.14 * Math.sin(a * 3 + s.seed));
+        var radY = s.r * 0.76 * (0.92 + 0.12 * Math.cos(a * 2 + s.seed));
+        var px = Math.cos(a) * radX;
+        var py = Math.sin(a) * radY;
+        if (i === 0) sandCtx.moveTo(px, py); else sandCtx.lineTo(px, py);
+      }
+      sandCtx.closePath();
+      var grad = sandCtx.createRadialGradient(-s.r * 0.3, -s.r * 0.32, s.r * 0.08, 0, 0, s.r * 1.15);
+      grad.addColorStop(0, '#938e84');
+      grad.addColorStop(0.52, '#5c5851');
+      grad.addColorStop(1, '#2f2d2a');
       sandCtx.fillStyle = grad;
       sandCtx.fill();
 
+      // Moss cushion on sunlit side
       sandCtx.beginPath();
-      sandCtx.ellipse(s.x - s.r * 0.22, s.y - s.r * 0.16, s.r * 0.35, s.r * 0.22, s.rot + 0.4, 0, Math.PI * 2);
-      sandCtx.fillStyle = 'rgba(92, 114, 72, 0.48)';
+      sandCtx.ellipse(-s.r * 0.22, -s.r * 0.16, s.r * 0.34, s.r * 0.2, 0.3, 0, Math.PI * 2);
+      sandCtx.fillStyle = 'rgba(92, 118, 70, 0.5)';
       sandCtx.fill();
       sandCtx.restore();
     });
   }
 
   function carveStoneRipples(cx, cy, r) {
-    var maxR = r + 30;
+    var maxR = r + 32;
     var minX = Math.max(2, Math.floor(cx - maxR));
     var maxX = Math.min(sw - 3, Math.ceil(cx + maxR));
     var minY = Math.max(2, Math.floor(cy - maxR));
@@ -600,7 +687,7 @@
         var dist = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) * 1.32);
         if (dist > r * 0.85 && dist < maxR) {
           var fade = 1 - (dist - r * 0.85) / (maxR - r * 0.85);
-          heightMap[y * sw + x] = Math.sin((dist - r) * 0.72) * 1.45 * fade;
+          heightMap[y * sw + x] = Math.sin((dist - r) * 0.74) * 1.5 * fade;
         }
       }
     }
@@ -611,7 +698,7 @@
     var dx = p2.x - p1.x;
     var dy = p2.y - p1.y;
     var dist = Math.sqrt(dx * dx + dy * dy);
-    if (dist < 1) return;
+    if (dist < 1) return 0;
     var nx = -dy / dist;
     var ny = dx / dist;
     var tines = rakeMode === '3' ? 3 : 5;
@@ -646,47 +733,51 @@
             if (d < radius + 1.8) {
               var u = d / radius;
               var target = u < 0.72
-                ? -1.65 * Math.cos(u * Math.PI * 0.69)
-                : 0.95 * Math.sin(((u - 0.72) / 0.55) * Math.PI);
+                ? -1.68 * Math.cos(u * Math.PI * 0.69)
+                : 0.98 * Math.sin(((u - 0.72) / 0.55) * Math.PI);
               var idx = row + x;
-              heightMap[idx] = heightMap[idx] * 0.45 + target * 0.55;
+              heightMap[idx] = heightMap[idx] * 0.42 + target * 0.58;
             }
           }
         }
       }
     }
     renderHeightFieldRegion(bMinX - 2, bMinY - 2, bMaxX + 2, bMaxY + 2);
+    return dist;
   }
 
-  function setSandRustle(active) {
-    if (!active) {
-      if (sandGain && audioCtx) sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.05);
-      return;
-    }
+  // Velocity-reactive granular sand rustle (silent when finger stops!)
+  function updateSandVelocityAudio(speed) {
     var ctx = ensureAudio();
     if (!ctx) return;
     if (!sandSrc) {
       sandSrc = ctx.createBufferSource();
       sandSrc.buffer = noiseBuffer;
       sandSrc.loop = true;
-      var filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.frequency.value = 2800;
-      filter.Q.value = 1.1;
+      sandFilter = ctx.createBiquadFilter();
+      sandFilter.type = 'bandpass';
+      sandFilter.frequency.value = 2400;
+      sandFilter.Q.value = 1.1;
       sandGain = ctx.createGain();
       sandGain.gain.value = 0.0001;
-      sandSrc.connect(filter).connect(sandGain).connect(masterOut);
+      sandSrc.connect(sandFilter).connect(sandGain).connect(masterOut);
       sandSrc.start();
     }
-    sandGain.gain.setTargetAtTime(0.075, ctx.currentTime, 0.04);
+    var norm = Math.min(1, speed / 18);
+    sandGain.gain.setTargetAtTime(0.0001 + norm * 0.095, ctx.currentTime, 0.025);
+    sandFilter.frequency.setTargetAtTime(1900 + norm * 1700, ctx.currentTime, 0.03);
+
+    if (sandSpeedDecayTimer) clearTimeout(sandSpeedDecayTimer);
+    sandSpeedDecayTimer = setTimeout(function () {
+      if (sandGain && audioCtx) sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.035);
+    }, 55);
   }
 
   function initSand3D() {
     if (sandInit) return;
-    var rect = sandCanvas.getBoundingClientRect();
-    if (rect.width === 0) return;
-    sw = Math.floor(rect.width);
-    sh = Math.floor(rect.height);
+    sw = sandCanvas.offsetWidth;
+    sh = sandCanvas.offsetHeight;
+    if (!sw || !sh) return;
     sandCanvas.width = sw;
     sandCanvas.height = sh;
     heightMap = new Float32Array(sw * sh);
@@ -694,8 +785,8 @@
     for (var i = 0; i < sw * sh; i++) grainMap[i] = Math.random();
     imgData = sandCtx.createImageData(sw, sh);
     stones = [
-      { x: sw * 0.32, y: sh * 0.44, r: 20, rot: -0.2 },
-      { x: sw * 0.68, y: sh * 0.62, r: 15, rot: 0.35 }
+      { x: sw * 0.32, y: sh * 0.44, r: 21, rot: -0.2, seed: 1.2 },
+      { x: sw * 0.68, y: sh * 0.62, r: 16, rot: 0.35, seed: 3.4 }
     ];
     sandInit = true;
     resetHeightField();
@@ -711,49 +802,77 @@
     e.preventDefault();
     var pt = sandPt(e);
     if (rakeMode === 'stone') {
-      var s = { x: pt.x, y: pt.y, r: 14 + Math.random() * 11, rot: (Math.random() - 0.5) * 0.8 };
+      var s = { x: pt.x, y: pt.y, r: 15 + Math.random() * 11, rot: (Math.random() - 0.5) * 0.8, seed: Math.random() * 6 };
       stones.push(s);
       carveStoneRipples(s.x, s.y, s.r);
-      playKeySound('pebble', true);
+      playKeyDown('pebble', true);
       bumpCounter('medium');
       return;
     }
     raking = true;
     lastPt = pt;
     if (sandCanvas.setPointerCapture) sandCanvas.setPointerCapture(e.pointerId);
-    setSandRustle(true);
     bumpCounter('light');
   });
   sandCanvas.addEventListener('pointermove', function (e) {
     if (!raking || !lastPt) return;
     var pt = sandPt(e);
-    stampRakeSegment(lastPt, pt);
+    var dist = stampRakeSegment(lastPt, pt);
+    if (dist > 0) updateSandVelocityAudio(dist);
     lastPt = pt;
   });
-  function endRake() { raking = false; lastPt = null; setSandRustle(false); }
+  function endRake() {
+    raking = false; lastPt = null;
+    if (sandGain && audioCtx) sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.035);
+  }
   sandCanvas.addEventListener('pointerup', endRake);
   sandCanvas.addEventListener('pointercancel', endRake);
 
   Array.prototype.forEach.call(document.querySelectorAll('.rake-btn'), function (btn) {
     btn.addEventListener('click', function () {
       rakeMode = btn.getAttribute('data-rake');
-      Array.prototype.forEach.call(document.querySelectorAll('.rake-btn'), function (b) {
-        b.classList.toggle('active', b === btn);
-      });
+      Array.prototype.forEach.call(document.querySelectorAll('.rake-btn'), function (b) { b.classList.toggle('active', b === btn); });
       triggerHaptic('light');
     });
   });
 
+  // Animated Wooden Board Sweep Reset
+  var sweeping = false;
   document.getElementById('btn-smooth-sand').addEventListener('click', function () {
+    if (sweeping || !sandInit) return;
+    sweeping = true;
     stones = [];
-    resetHeightField();
-    var ctx = ensureAudio();
-    if (ctx) playNoiseBurst(ctx, ctx.currentTime, 1600, 0.8, 0.28, 0.14);
     triggerHaptic('medium');
+    var ctx = ensureAudio();
+    if (ctx) playNoiseBurst(ctx, ctx.currentTime, 1500, 0.7, 0.45, 0.14);
+
+    var sweepX = 0;
+    sandSweeper.style.opacity = '1';
+    function stepSweep() {
+      var prevX = sweepX;
+      sweepX = Math.min(sw, sweepX + Math.max(8, Math.ceil(sw / 22)));
+      for (var y = 0; y < sh; y++) {
+        var wave = Math.sin(y * 0.42) * 0.22;
+        for (var x = prevX; x < sweepX; x++) {
+          var idx = y * sw + x;
+          heightMap[idx] = wave + (grainMap[idx] - 0.5) * 0.25;
+        }
+      }
+      renderHeightFieldRegion(Math.max(1, prevX - 2), 1, Math.min(sw - 2, sweepX + 2), sh - 2);
+      sandSweeper.style.left = ((sweepX / sw) * 100) + '%';
+      if (sweepX < sw) {
+        requestAnimationFrame(stepSweep);
+      } else {
+        sandSweeper.style.opacity = '0';
+        sandSweeper.style.left = '-24px';
+        sweeping = false;
+      }
+    }
+    requestAnimationFrame(stepSweep);
   });
 
   // =========================================================
-  // 4. HANDPAN & WALNUT KALIMBA
+  // 4. HANDPAN (FELT SLAP + SHIMMER) & KALIMBA (THUMB GLISSANDO)
   // =========================================================
   var scales = {
     major: [
@@ -772,29 +891,27 @@
       { name: 'G4', freq: 392.0 }, { name: 'Bb4', freq: 466.16 }, { name: 'C5', freq: 523.25 }
     ]
   };
-  var currentInst = 'handpan';
-  var currentScale = 'major';
+  var currentInst = 'handpan', currentScale = 'major';
 
   function playHandpanNote(freq) {
     var ctx = ensureAudio();
     if (!ctx) return;
     var now = ctx.currentTime;
+    // Soft fingertip skin slap transient
+    playNoiseBurst(ctx, now, 320, 1.4, 0.018, 0.22);
+
     var out = ctx.createGain();
     out.gain.setValueAtTime(0.001, now);
-    out.gain.linearRampToValueAtTime(0.38, now + 0.012);
-    out.gain.exponentialRampToValueAtTime(0.0008, now + 2.4);
-    out.connect(masterOut);
-    out.connect(echoSend);
-    [1, 2, 2.99].forEach(function (m, idx) {
-      var o = ctx.createOscillator();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(freq * m, now);
-      var g = ctx.createGain();
-      g.gain.setValueAtTime(idx === 0 ? 0.72 : idx === 1 ? 0.22 : 0.08, now);
-      g.gain.exponentialRampToValueAtTime(0.0005, now + (idx === 0 ? 2.3 : 1.1));
-      o.connect(g).connect(out);
-      o.start(now);
-      o.stop(now + 2.5);
+    out.gain.linearRampToValueAtTime(0.38, now + 0.016);
+    out.gain.exponentialRampToValueAtTime(0.0008, now + 2.7);
+    out.connect(masterOut); out.connect(echoSend);
+
+    // Steel pan harmonic partials with natural slight detuned shimmer
+    [[1, 0.65, 2.6], [1.003, 0.18, 2.2], [2.0, 0.24, 1.4], [2.995, 0.09, 0.9]].forEach(function (cfg) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(freq * cfg[0], now);
+      g.gain.setValueAtTime(cfg[1], now); g.gain.exponentialRampToValueAtTime(0.0005, now + cfg[2]);
+      o.connect(g).connect(out); o.start(now); o.stop(now + cfg[2] + 0.05);
     });
   }
 
@@ -803,25 +920,25 @@
     if (!ctx) return;
     var now = ctx.currentTime;
     var f = freq * 2;
+    // Crisp thumbnail metallic pluck transient
+    playNoiseBurst(ctx, now, 4400, 2.4, 0.01, 0.14);
+
     var out = ctx.createGain();
     out.gain.setValueAtTime(0.001, now);
-    out.gain.linearRampToValueAtTime(0.35, now + 0.005);
-    out.gain.exponentialRampToValueAtTime(0.0008, now + 1.55);
-    out.connect(masterOut);
-    out.connect(echoSend);
-    var o1 = ctx.createOscillator();
-    o1.type = 'sine';
-    o1.frequency.setValueAtTime(f, now);
-    var o2 = ctx.createOscillator();
-    o2.type = 'triangle';
-    o2.frequency.setValueAtTime(f * 2.75, now);
-    var g2 = ctx.createGain();
-    g2.gain.setValueAtTime(0.14, now);
-    g2.gain.exponentialRampToValueAtTime(0.0005, now + 0.14);
-    o1.connect(out);
-    o2.connect(g2).connect(out);
-    o1.start(now); o2.start(now);
-    o1.stop(now + 1.6); o2.stop(now + 0.2);
+    out.gain.linearRampToValueAtTime(0.36, now + 0.004);
+    out.gain.exponentialRampToValueAtTime(0.0008, now + 1.7);
+    out.connect(masterOut); out.connect(echoSend);
+
+    var o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.setValueAtTime(f, now);
+    var o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.setValueAtTime(f * 2.86, now);
+    var g2 = ctx.createGain(); g2.gain.setValueAtTime(0.15, now); g2.gain.exponentialRampToValueAtTime(0.0005, now + 0.12);
+    // Warm walnut box resonance sub-harmonic
+    var oBox = ctx.createOscillator(); oBox.type = 'sine'; oBox.frequency.setValueAtTime(f * 0.5, now);
+    var gBox = ctx.createGain(); gBox.gain.setValueAtTime(0.09, now); gBox.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
+
+    o1.connect(out); o2.connect(g2).connect(out); oBox.connect(gBox).connect(out);
+    o1.start(now); o2.start(now); oBox.start(now);
+    o1.stop(now + 1.75); o2.stop(now + 0.15); oBox.stop(now + 0.32);
   }
 
   var rippleCanvas = document.getElementById('melody-ripple-canvas');
@@ -836,7 +953,6 @@
     rippleCanvas.height = Math.floor(r.height * dpr);
     rippleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-
   function spawnRipple(cx, cy) {
     var r = rippleCanvas.getBoundingClientRect();
     ripples.push({ x: cx ? cx - r.left : r.width / 2, y: cy ? cy - r.top : r.height / 2, rad: 16, alpha: 0.45 });
@@ -848,25 +964,18 @@
   function buildMelody() {
     var notes = scales[currentScale];
     document.querySelector('#view-handpan [data-note-idx="0"] .note-label').textContent = notes[0].name;
-
     handpanRing.innerHTML = '';
     for (var i = 1; i <= 8; i++) {
       var angle = ((i - 1) / 8) * Math.PI * 2 - Math.PI / 2;
-      var x = 50 + Math.cos(angle) * 35.5;
-      var y = 50 + Math.sin(angle) * 35.5;
       var pad = document.createElement('button');
       pad.type = 'button';
       pad.setAttribute('data-note-idx', String(i));
       pad.className = 'tone-field ring-pad';
-      pad.style.left = x + '%';
-      pad.style.top = y + '%';
-      var lbl = document.createElement('span');
-      lbl.className = 'note-label';
-      lbl.textContent = notes[i].name;
-      pad.appendChild(lbl);
+      pad.style.left = (50 + Math.cos(angle) * 35.5) + '%';
+      pad.style.top = (50 + Math.sin(angle) * 35.5) + '%';
+      pad.innerHTML = '<span class="note-label">' + notes[i].name + '</span>';
       handpanRing.appendChild(pad);
     }
-
     var order = [7, 5, 3, 1, 0, 2, 4, 6, 8];
     kalimbaTinesEl.innerHTML = '';
     order.forEach(function (nIdx, pos) {
@@ -881,10 +990,9 @@
     });
   }
 
-  document.getElementById('panel-melody').addEventListener('pointerdown', function (e) {
-    var pad = e.target.closest ? e.target.closest('[data-note-idx]') : null;
+  var kalimbaSliding = false, lastTineEl = null;
+  function pluckPad(pad, cx, cy) {
     if (!pad) return;
-    e.preventDefault();
     var idx = Number(pad.getAttribute('data-note-idx'));
     var note = scales[currentScale][idx];
     if (!note) return;
@@ -899,35 +1007,47 @@
       void pad.offsetWidth;
       pad.classList.add('vibrating');
     }
-    spawnRipple(e.clientX, e.clientY);
+    spawnRipple(cx, cy);
+  }
+
+  document.getElementById('panel-melody').addEventListener('pointerdown', function (e) {
+    var pad = e.target.closest ? e.target.closest('[data-note-idx]') : null;
+    if (!pad) return;
+    e.preventDefault();
+    if (currentInst === 'kalimba') { kalimbaSliding = true; lastTineEl = pad; }
+    pluckPad(pad, e.clientX, e.clientY);
   });
+  kalimbaTinesEl.addEventListener('pointermove', function (e) {
+    if (!kalimbaSliding) return;
+    var el = document.elementFromPoint(e.clientX, e.clientY);
+    var tine = el && el.closest ? el.closest('.spring-tine') : null;
+    if (tine && tine !== lastTineEl) {
+      lastTineEl = tine;
+      pluckPad(tine, e.clientX, e.clientY);
+    }
+  });
+  window.addEventListener('pointerup', function () { kalimbaSliding = false; lastTineEl = null; });
 
   Array.prototype.forEach.call(document.querySelectorAll('.inst-btn'), function (btn) {
     btn.addEventListener('click', function () {
       currentInst = btn.getAttribute('data-inst');
-      Array.prototype.forEach.call(document.querySelectorAll('.inst-btn'), function (b) {
-        b.classList.toggle('active', b === btn);
-      });
+      Array.prototype.forEach.call(document.querySelectorAll('.inst-btn'), function (b) { b.classList.toggle('active', b === btn); });
       document.getElementById('view-handpan').classList.toggle('active', currentInst === 'handpan');
       document.getElementById('view-kalimba').classList.toggle('active', currentInst === 'kalimba');
       triggerHaptic('light');
     });
   });
-
   Array.prototype.forEach.call(document.querySelectorAll('.scale-btn'), function (btn) {
     btn.addEventListener('click', function () {
       currentScale = btn.getAttribute('data-scale');
-      Array.prototype.forEach.call(document.querySelectorAll('.scale-btn'), function (b) {
-        b.classList.toggle('active', b === btn);
-      });
-      buildMelody();
-      triggerHaptic('light');
+      Array.prototype.forEach.call(document.querySelectorAll('.scale-btn'), function (b) { b.classList.toggle('active', b === btn); });
+      buildMelody(); triggerHaptic('light');
     });
   });
   buildMelody();
 
   // =========================================================
-  // 5. POCKET HARDWARE SEQUENCER
+  // 5. PRECISION LOOKAHEAD SEQUENCER + METALLIC 808 HAT + SWING
   // =========================================================
   var tracks = [
     { id: 'chord', name: 'CHORD', lit: '#f59e0b', glow: 'rgba(245,158,11,0.55)' },
@@ -943,46 +1063,51 @@
 
   function cloneGrid(g) { return g.map(function (r) { return r.slice(); }); }
   var seqGrid = cloneGrid(presets.lofi.grid);
-  var seqPlaying = false, seqStep = 0, seqTimer = null, seqBpm = 86;
+  var seqPlaying = false, seqStep = 0, seqBpm = 86;
+  var nextNoteTime = 0, schedulerTimer = null;
   var chordVoicings = [[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,392]];
 
-  function playDrum(id, step) {
+  function playDrumAt(id, step, when) {
     var ctx = ensureAudio();
     if (!ctx) return;
-    var now = ctx.currentTime;
+    var t = when || ctx.currentTime;
     if (id === 'kick') {
       var o = ctx.createOscillator(), g = ctx.createGain();
-      o.frequency.setValueAtTime(140, now); o.frequency.exponentialRampToValueAtTime(42, now + 0.11);
-      g.gain.setValueAtTime(0.65, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-      o.connect(g).connect(masterOut); o.start(now); o.stop(now + 0.25);
+      o.frequency.setValueAtTime(148, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
+      g.gain.setValueAtTime(0.68, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      o.connect(g).connect(masterOut); o.start(t); o.stop(t + 0.26);
+      playNoiseBurst(ctx, t, 1800, 1.5, 0.009, 0.14);
     } else if (id === 'snare') {
-      playNoiseBurst(ctx, now, 1800, 1.2, 0.13, 0.32, 'bandpass');
+      playNoiseBurst(ctx, t, 1950, 1.1, 0.14, 0.34, 'bandpass');
+      var b = ctx.createOscillator(), bg = ctx.createGain();
+      b.type = 'triangle'; b.frequency.setValueAtTime(205, t); b.frequency.exponentialRampToValueAtTime(115, t + 0.06);
+      bg.gain.setValueAtTime(0.24, t); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+      b.connect(bg).connect(masterOut); b.start(t); b.stop(t + 0.09);
     } else if (id === 'hat') {
-      playNoiseBurst(ctx, now, 6800, 0.7, 0.045, 0.16, 'highpass');
+      // Authentic metallic TR-808 style hi-hat (inharmonic square partials + highpass)
+      var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7200;
+      var hg = ctx.createGain(); hg.gain.setValueAtTime(0.11, t); hg.gain.exponentialRampToValueAtTime(0.0008, t + 0.05);
+      hp.connect(hg).connect(masterOut);
+      [263, 400, 421, 474, 587, 845].forEach(function (fr) {
+        var so = ctx.createOscillator(); so.type = 'square'; so.frequency.setValueAtTime(fr * 1.4, t);
+        so.connect(hp); so.start(t); so.stop(t + 0.055);
+      });
     } else if (id === 'chord') {
       var v = chordVoicings[Math.floor(step / 4) % 4];
       var cg = ctx.createGain();
-      cg.gain.setValueAtTime(0.001, now);
-      cg.gain.linearRampToValueAtTime(0.14, now + 0.02);
-      cg.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
-      var lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass';
-      lp.frequency.value = 1500;
-      cg.connect(lp).connect(masterOut);
-      lp.connect(echoSend);
+      cg.gain.setValueAtTime(0.001, t); cg.gain.linearRampToValueAtTime(0.15, t + 0.015); cg.gain.exponentialRampToValueAtTime(0.0008, t + 0.72);
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1650;
+      cg.connect(lp).connect(masterOut); lp.connect(echoSend);
       v.forEach(function (fr) {
-        var osc = ctx.createOscillator();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(fr, now);
-        osc.connect(cg);
-        osc.start(now);
-        osc.stop(now + 0.7);
+        var osc = ctx.createOscillator(); osc.type = 'triangle'; osc.frequency.setValueAtTime(fr, t);
+        osc.connect(cg); osc.start(t); osc.stop(t + 0.76);
       });
     }
   }
 
   var stepLedsEl = document.getElementById('step-leds');
   var seqTracksEl = document.getElementById('seq-tracks');
+  var padMatrixEls = [];
 
   function renderSeq() {
     stepLedsEl.innerHTML = '';
@@ -993,20 +1118,17 @@
       stepLedsEl.appendChild(led);
     }
     seqTracksEl.innerHTML = '';
+    padMatrixEls = [];
     tracks.forEach(function (tr, r) {
-      var row = document.createElement('div');
-      row.className = 'seq-row';
-      var lbl = document.createElement('span');
-      lbl.className = 'track-label';
-      lbl.textContent = tr.name;
-      var grid = document.createElement('div');
-      grid.className = 'step-grid';
+      padMatrixEls[r] = [];
+      var row = document.createElement('div'); row.className = 'seq-row';
+      var lbl = document.createElement('span'); lbl.className = 'track-label'; lbl.textContent = tr.name;
+      var grid = document.createElement('div'); grid.className = 'step-grid';
 
       for (var c = 0; c < 16; c++) {
         (function (rIdx, cIdx) {
           var pad = document.createElement('button');
-          pad.type = 'button';
-          pad.className = 'silicone-pad';
+          pad.type = 'button'; pad.className = 'silicone-pad';
           var on = seqGrid[rIdx][cIdx] === 1;
           var beatHead = cIdx % 4 === 0;
           pad.style.background = on ? tr.lit : beatHead ? '#d7d4cc' : '#c9c5bc';
@@ -1018,51 +1140,71 @@
             pad.style.background = isOn ? tr.lit : beatHead ? '#d7d4cc' : '#c9c5bc';
             pad.style.boxShadow = isOn ? '0 2px 0 rgba(0,0,0,0.3), 0 0 10px ' + tr.glow : '';
             bumpCounter('light');
-            if (isOn) playDrum(tr.id, cIdx);
+            if (isOn) playDrumAt(tr.id, cIdx);
           });
+          padMatrixEls[rIdx][cIdx] = pad;
           grid.appendChild(pad);
         })(r, c);
       }
-      row.appendChild(lbl);
-      row.appendChild(grid);
+      row.appendChild(lbl); row.appendChild(grid);
       seqTracksEl.appendChild(row);
     });
   }
 
-  function tickSeq() {
-    Array.prototype.forEach.call(document.querySelectorAll('[data-led]'), function (el) {
-      el.classList.toggle('cur', Number(el.getAttribute('data-led')) === seqStep);
-    });
-    tracks.forEach(function (tr, r) {
-      if (seqGrid[r][seqStep] === 1) playDrum(tr.id, seqStep);
-    });
-    seqStep = (seqStep + 1) % 16;
+  function scheduleSeq() {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    while (nextNoteTime < ctx.currentTime + 0.1) {
+      var stepToPlay = seqStep;
+      var stepDur = 60 / seqBpm / 4;
+      // Subtle Lo-fi swing on odd 16th steps
+      var swingOffset = (stepToPlay % 2 === 1) ? stepDur * 0.14 : 0;
+      var fireTime = nextNoteTime + swingOffset;
+
+      tracks.forEach(function (tr, r) {
+        if (seqGrid[r][stepToPlay] === 1) playDrumAt(tr.id, stepToPlay, fireTime);
+      });
+
+      (function (s, delayMs) {
+        setTimeout(function () {
+          if (!seqPlaying) return;
+          Array.prototype.forEach.call(document.querySelectorAll('[data-led]'), function (el) {
+            el.classList.toggle('cur', Number(el.getAttribute('data-led')) === s);
+          });
+          tracks.forEach(function (tr, r) {
+            var p = padMatrixEls[r] && padMatrixEls[r][s];
+            if (p && seqGrid[r][s] === 1) {
+              p.classList.add('pulse');
+              setTimeout(function () { p.classList.remove('pulse'); }, 110);
+            }
+          });
+        }, Math.max(0, delayMs));
+      })(stepToPlay, (fireTime - ctx.currentTime) * 1000);
+
+      nextNoteTime += stepDur;
+      seqStep = (seqStep + 1) % 16;
+    }
   }
 
   function startSeq() {
-    if (seqTimer) clearInterval(seqTimer);
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    if (schedulerTimer) clearInterval(schedulerTimer);
     seqPlaying = true;
+    seqStep = 0;
+    nextNoteTime = ctx.currentTime + 0.03;
     document.getElementById('btn-seq-play').textContent = '■ 停止';
-    tickSeq();
-    seqTimer = setInterval(tickSeq, (60 / seqBpm / 4) * 1000);
+    schedulerTimer = setInterval(scheduleSeq, 25);
   }
   function stopSeq() {
-    if (seqTimer) clearInterval(seqTimer);
-    seqTimer = null;
-    seqPlaying = false;
-    seqStep = 0;
+    if (schedulerTimer) clearInterval(schedulerTimer);
+    schedulerTimer = null; seqPlaying = false; seqStep = 0;
     document.getElementById('btn-seq-play').textContent = '▶ 播放';
     Array.prototype.forEach.call(document.querySelectorAll('[data-led]'), function (el) { el.classList.remove('cur'); });
   }
 
-  document.getElementById('btn-seq-play').addEventListener('click', function () {
-    triggerHaptic('medium');
-    if (seqPlaying) stopSeq(); else startSeq();
-  });
-  document.getElementById('btn-seq-clear').addEventListener('click', function () {
-    seqGrid = tracks.map(function () { return [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]; });
-    renderSeq();
-  });
+  document.getElementById('btn-seq-play').addEventListener('click', function () { triggerHaptic('medium'); if (seqPlaying) stopSeq(); else startSeq(); });
+  document.getElementById('btn-seq-clear').addEventListener('click', function () { seqGrid = tracks.map(function () { return [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]; }); renderSeq(); });
   document.getElementById('btn-seq-random').addEventListener('click', function () {
     seqGrid = [
       Array.apply(null, Array(16)).map(function (_, i) { return (i % 4 === 0 || Math.random() < 0.16) ? 1 : 0; }),
@@ -1076,130 +1218,166 @@
   });
   var bpmSlider = document.getElementById('seq-bpm');
   var bpmValEl = document.getElementById('seq-bpm-val');
-  bpmSlider.addEventListener('input', function (e) {
-    seqBpm = Number(e.target.value);
-    bpmValEl.textContent = seqBpm + ' BPM';
-    if (seqPlaying) startSeq();
-  });
+  bpmSlider.addEventListener('input', function (e) { seqBpm = Number(e.target.value); bpmValEl.textContent = seqBpm + ' BPM'; });
   Array.prototype.forEach.call(document.querySelectorAll('.preset-beat'), function (btn) {
     btn.addEventListener('click', function () {
       var p = presets[btn.getAttribute('data-preset')];
-      Array.prototype.forEach.call(document.querySelectorAll('.preset-beat'), function (b) {
-        b.classList.toggle('active', b === btn);
-      });
-      seqGrid = cloneGrid(p.grid);
-      seqBpm = p.bpm;
-      bpmSlider.value = String(seqBpm);
-      bpmValEl.textContent = seqBpm + ' BPM';
-      document.getElementById('seq-preset-name').textContent = p.name;
-      renderSeq();
-      startSeq();
+      Array.prototype.forEach.call(document.querySelectorAll('.preset-beat'), function (b) { b.classList.toggle('active', b === btn); });
+      seqGrid = cloneGrid(p.grid); seqBpm = p.bpm; bpmSlider.value = String(seqBpm);
+      bpmValEl.textContent = seqBpm + ' BPM'; document.getElementById('seq-preset-name').textContent = p.name;
+      renderSeq(); startSeq();
     });
   });
   renderSeq();
 
   // =========================================================
-  // 6. PHYSICAL PENDULUM CHIME · SINGING BOWL · WOODEN FISH
+  // 6. COUPLED GLASS CHIME · SINGING BOWL (HOLD RUB) · CAMPHOR FISH
   // =========================================================
   var chimeEl = document.getElementById('chime-pendulum');
-  var chimeFreqs = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0];
-  var chimeAngle = 0;
-  var chimeVel = 0;
+  var chimeLowerEl = document.getElementById('chime-lower');
+  var chimeFreqs = [1318.51, 1567.98, 1760.0, 2093.0, 2349.32];
+  var bellAngle = 0, bellVel = 0, stripAngle = 0, stripVel = 0;
   var breezeInt = null;
 
-  function ringChime() {
+  function ringGlassChime(dir) {
     var ctx = ensureAudio();
     if (ctx) {
       var now = ctx.currentTime;
-      var count = 2 + Math.floor(Math.random() * 2);
-      for (var i = 0; i < count; i++) {
-        var t = now + i * (0.06 + Math.random() * 0.08);
-        var f = chimeFreqs[Math.floor(Math.random() * chimeFreqs.length)];
+      // Glass clapper tick + inharmonic glass bell partials (1.0, 2.756, 5.4)
+      var base = chimeFreqs[Math.floor(Math.random() * chimeFreqs.length)];
+      playNoiseBurst(ctx, now, 5200, 3.0, 0.008, 0.08);
+      [[1, 0.14, 2.1], [2.756, 0.055, 0.9], [5.4, 0.02, 0.45]].forEach(function (m) {
         var o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(f, t);
-        g.gain.setValueAtTime(0.001, t);
-        g.gain.linearRampToValueAtTime(0.14, t + 0.008);
-        g.gain.exponentialRampToValueAtTime(0.0006, t + 1.9);
-        o.connect(g).connect(masterOut);
-        g.connect(echoSend);
-        o.start(t);
-        o.stop(t + 1.95);
-      }
+        o.type = 'sine'; o.frequency.setValueAtTime(base * m[0], now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(m[1], now + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + m[2]);
+        o.connect(g).connect(masterOut); g.connect(echoSend);
+        o.start(now); o.stop(now + m[2] + 0.05);
+      });
     }
-    chimeVel += (Math.random() > 0.5 ? 1 : -1) * (1.8 + Math.random() * 1.1);
+    var sign = dir || (Math.random() > 0.5 ? 1 : -1);
+    bellVel += sign * (1.5 + Math.random() * 0.8);
+    stripVel += sign * (2.6 + Math.random() * 1.2);
   }
 
   chimeEl.addEventListener('pointerdown', function (e) {
     e.preventDefault();
-    ringChime();
+    ringGlassChime();
     bumpCounter('light');
   });
-
   var btnBreeze = document.getElementById('btn-auto-breeze');
   btnBreeze.addEventListener('click', function () {
-    if (breezeInt) {
-      clearInterval(breezeInt);
-      breezeInt = null;
-      btnBreeze.textContent = '微风：关';
-    } else {
-      ringChime();
-      breezeInt = setInterval(ringChime, 2600);
-      btnBreeze.textContent = '微风：开';
-    }
+    if (breezeInt) { clearInterval(breezeInt); breezeInt = null; btnBreeze.textContent = '微风：关'; }
+    else { ringGlassChime(1); breezeInt = setInterval(function () { ringGlassChime(); }, 2500); btnBreeze.textContent = '微风：开'; }
   });
 
-  // Singing Bowl
+  // Singing Bowl with Physical Mallet + Dual-Detuned Beating + Long-Press Rub Sustain
+  var btnBowl = document.getElementById('btn-singing-bowl');
   var bowlAura = document.getElementById('bowl-aura');
-  document.getElementById('btn-singing-bowl').addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    bumpCounter('medium');
+  var bowlMallet = document.getElementById('bowl-mallet');
+  var rubOscs = null, rubGain = null, rubTimer = null;
+
+  function strikeBowl() {
+    bowlMallet.classList.add('striking');
+    btnBowl.classList.add('struck');
+    setTimeout(function () {
+      bowlMallet.classList.remove('striking');
+      btnBowl.classList.remove('struck');
+    }, 110);
+
     var ctx = ensureAudio();
     if (ctx) {
       var now = ctx.currentTime;
-      [1, 2, 2.756, 4.02].forEach(function (m, idx) {
+      // Suede mallet thump
+      playNoiseBurst(ctx, now, 280, 1.5, 0.025, 0.16);
+      // Dual-detuned Tibetan singing bowl harmonics (authentic slow acoustic beating)
+      [[216, 0.22, 4.8], [217.6, 0.16, 4.4], [432, 0.12, 3.6], [434.2, 0.09, 3.2], [595.5, 0.05, 2.2]].forEach(function (cfg) {
         var o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(216 * m, now);
+        o.type = 'sine'; o.frequency.setValueAtTime(cfg[0], now);
         g.gain.setValueAtTime(0.001, now);
-        g.gain.linearRampToValueAtTime(idx === 0 ? 0.26 : idx === 1 ? 0.14 : 0.05, now + 0.04);
-        g.gain.exponentialRampToValueAtTime(0.0006, now + (idx === 0 ? 4.3 : 2.8));
-        o.connect(g).connect(masterOut);
-        g.connect(echoSend);
-        o.start(now);
-        o.stop(now + 4.5);
+        g.gain.linearRampToValueAtTime(cfg[1], now + 0.045);
+        g.gain.exponentialRampToValueAtTime(0.0006, now + cfg[2]);
+        o.connect(g).connect(masterOut); g.connect(echoSend);
+        o.start(now); o.stop(now + cfg[2] + 0.1);
       });
     }
     if (bowlAura.animate) {
       bowlAura.animate(
-        [{ opacity: 0.85, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.58)' }],
-        { duration: 1500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        [{ opacity: 0.85, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.6)' }],
+        { duration: 1650, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
       );
     }
-  });
+  }
 
-  // Wooden Fish
-  var meritCount = 0;
-  var meritWord = '心静 +1';
+  function startBowlRub() {
+    var ctx = ensureAudio();
+    if (!ctx || rubOscs) return;
+    var now = ctx.currentTime;
+    rubGain = ctx.createGain();
+    rubGain.gain.setValueAtTime(0.001, now);
+    rubGain.gain.linearRampToValueAtTime(0.18, now + 0.9);
+    rubGain.connect(masterOut); rubGain.connect(echoSend);
+    rubOscs = [432, 434.5, 648].map(function (fr) {
+      var o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(fr, now);
+      o.connect(rubGain); o.start(now); return o;
+    });
+  }
+  function stopBowlRub() {
+    if (rubTimer) { clearTimeout(rubTimer); rubTimer = null; }
+    if (rubGain && audioCtx) {
+      var now = audioCtx.currentTime;
+      rubGain.gain.cancelScheduledValues(now);
+      rubGain.gain.setTargetAtTime(0.0001, now, 0.35);
+      var oldOscs = rubOscs;
+      setTimeout(function () { if (oldOscs) oldOscs.forEach(function (o) { try { o.stop(); } catch (e) {} }); }, 1400);
+      rubOscs = null; rubGain = null;
+    }
+  }
+
+  btnBowl.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    strikeBowl();
+    bumpCounter('medium');
+    rubTimer = setTimeout(startBowlRub, 260);
+  });
+  window.addEventListener('pointerup', stopBowlRub);
+  window.addEventListener('pointercancel', stopBowlRub);
+
+  // Camphor Wooden Fish with Striker Mallet + Dual Hollow Cavity Resonance
+  var meritCount = 0, meritWord = '心静 +1';
   var meritEl = document.getElementById('merit-count');
   var fishStage = document.getElementById('fish-stage');
+  var fishBtn = document.getElementById('btn-wooden-fish');
+  var fishMallet = document.getElementById('fish-mallet');
 
-  document.getElementById('btn-wooden-fish').addEventListener('pointerdown', function (e) {
+  fishBtn.addEventListener('pointerdown', function (e) {
     e.preventDefault();
+    fishMallet.classList.add('striking');
+    fishBtn.classList.add('struck');
+    setTimeout(function () {
+      fishMallet.classList.remove('striking');
+      fishBtn.classList.remove('struck');
+    }, 95);
+
     bumpCounter('medium');
     var ctx = ensureAudio();
     if (ctx) {
       var now = ctx.currentTime;
-      var o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(510, now);
-      o.frequency.exponentialRampToValueAtTime(270, now + 0.065);
-      g.gain.setValueAtTime(0.46, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
-      o.connect(g).connect(masterOut);
-      o.start(now);
-      o.stop(now + 0.12);
+      // 1) Crisp hardwood mallet tap
+      playNoiseBurst(ctx, now, 1350, 3.2, 0.012, 0.32);
+      // 2) Hollow camphor wood chamber resonance (dual-mode woody knock)
+      [[435, 0.42, 0.11], [1160, 0.18, 0.048]].forEach(function (cfg) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(cfg[0] * (0.98 + Math.random() * 0.04), now);
+        o.frequency.exponentialRampToValueAtTime(cfg[0] * 0.68, now + cfg[2]);
+        g.gain.setValueAtTime(cfg[1], now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + cfg[2]);
+        o.connect(g).connect(masterOut); o.start(now); o.stop(now + cfg[2] + 0.02);
+      });
     }
+
     meritCount += 1;
     meritEl.textContent = String(meritCount);
     var sp = document.createElement('span');
@@ -1212,32 +1390,33 @@
   Array.prototype.forEach.call(document.querySelectorAll('.word-btn'), function (btn) {
     btn.addEventListener('click', function () {
       meritWord = btn.getAttribute('data-word');
-      Array.prototype.forEach.call(document.querySelectorAll('.word-btn'), function (b) {
-        b.classList.toggle('active', b === btn);
-      });
+      Array.prototype.forEach.call(document.querySelectorAll('.word-btn'), function (b) { b.classList.toggle('active', b === btn); });
       triggerHaptic('light');
     });
   });
 
   // =========================================================
-  // Unified 60fps Physics & Visual Animation Loop
+  // Unified 60fps Physics Loop (Dial + Coupled Chime + Ripples)
   // =========================================================
   function frameLoop() {
-    // 1. Silky inertial rotary dial interpolation
+    // 1. Inertial Rotary Dial
     if (Math.abs(dialTargetDeg - dialCurrentDeg) > 0.05) {
       dialCurrentDeg += (dialTargetDeg - dialCurrentDeg) * 0.24;
       rotaryIndicator.style.transform = 'rotate(' + dialCurrentDeg.toFixed(2) + 'deg)';
     }
 
-    // 2. Damped harmonic pendulum physics for glass wind chime
-    if (Math.abs(chimeAngle) > 0.02 || Math.abs(chimeVel) > 0.02) {
-      var accel = -0.048 * chimeAngle;
-      chimeVel = (chimeVel + accel) * 0.962;
-      chimeAngle += chimeVel;
-      chimeEl.style.transform = 'rotate(' + chimeAngle.toFixed(2) + 'deg)';
+    // 2. 2-Segment Coupled Pendulum Wind Chime
+    if (Math.abs(bellAngle) > 0.02 || Math.abs(bellVel) > 0.02 || Math.abs(stripAngle) > 0.02 || Math.abs(stripVel) > 0.02) {
+      bellVel = (bellVel - 0.055 * bellAngle) * 0.955;
+      bellAngle += bellVel;
+      // Paper strip lags & couples to the bell's angular acceleration
+      stripVel = (stripVel - 0.038 * stripAngle - 0.06 * bellVel) * 0.945;
+      stripAngle += stripVel;
+      chimeEl.style.transform = 'rotate(' + bellAngle.toFixed(2) + 'deg)';
+      chimeLowerEl.style.transform = 'rotate(' + stripAngle.toFixed(2) + 'deg)';
     }
 
-    // 3. Handpan / Kalimba acoustic ripples
+    // 3. Handpan / Kalimba Acoustic Ripples
     if (ripples.length > 0 && currentTab === 'melody') {
       var rect = rippleCanvas.getBoundingClientRect();
       if (rect.width > 0) {
