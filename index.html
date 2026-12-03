@@ -2,78 +2,358 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>交互原型手机预览 · TACTILE PREVIEW</title>
-  <link rel="stylesheet" href="./theme.css" />
-  <script src="./tailwindcss.min.js"></script>
-  <script src="./nav.js"></script>
-  <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
-    }
-    .font-serif-cn {
-      font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
-    }
-    .font-mono-tabular {
-      font-family: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-      font-variant-numeric: tabular-nums;
-    }
-    .proto-card {
-      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
-    }
-    .proto-card:active {
-      transform: scale(0.985);
-    }
-  </style>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>声控解压百宝箱</title>
+  <link rel="stylesheet" href="./style.css" />
 </head>
-<body data-page="home" class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
-  <main class="max-w-2xl mx-auto px-5 py-8 flex flex-col gap-6">
-    <header class="flex flex-col gap-2 pb-2">
-      <span class="font-mono-tabular text-xs tracking-widest text-[var(--muted-foreground)] uppercase">Interactive Prototypes</span>
-      <h1 class="text-2xl font-medium tracking-tight text-[var(--foreground)]">手机端交互原型合集</h1>
-      <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
-        已关闭静音模式后体验更佳（iOS 请确认侧边静音键处于响铃状态，轻点任意控件即可激活实时合成音频）。
-      </p>
+<body>
+  <div class="app-shell">
+    <!-- Top Compact Header -->
+    <header class="top-header">
+      <div class="brand-group">
+        <h1 class="brand-title">声控百宝箱</h1>
+        <span class="brand-sub">TACTILE STUDIO</span>
+      </div>
+      <div class="header-actions">
+        <span class="counter-pill">解压 <strong id="global-counter">0</strong></span>
+        <button id="btn-mute" type="button" class="pill-btn" aria-pressed="false">音效开</button>
+      </div>
     </header>
 
-    <div class="flex flex-col gap-4">
-      <a href="./pocket.html" class="proto-card block bg-[var(--card)] border border-[var(--card-border)] hover:border-[var(--foreground)] rounded-2xl p-5 no-underline">
-        <div class="flex items-center justify-between mb-2">
-          <span class="font-mono-tabular text-xs text-[var(--muted-foreground)]">01 · POCKET SOUND</span>
-          <span class="text-xs text-[var(--foreground)]">进入体验 →</span>
-        </div>
-        <h2 class="text-base font-medium text-[var(--foreground)] mb-1">口袋乐器（闭眼乱按都好听）</h2>
-        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
-          空灵鼓 &amp; 拇指琴五声音阶、16 步口袋 Lo-fi 节奏机，以及江户风铃 / 尼泊尔颂钵 / 赛博木鱼。
-        </p>
-      </a>
+    <!-- Silky Horizontal Tab Bar with Sliding Indicator -->
+    <nav class="tab-bar-wrap" role="tablist" aria-label="工具切换">
+      <div id="tab-track" class="tab-track">
+        <div id="tab-indicator" class="tab-indicator" aria-hidden="true"></div>
+        <button type="button" role="tab" aria-selected="true" data-tab="keyboard" class="tab-item active">机械键盘</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="fidget" class="tab-item">金属开关</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="sand" class="tab-item">3D枯山水</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="melody" class="tab-item">空灵鼓/拇指琴</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="beat" class="tab-item">口袋节奏机</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="zen" class="tab-item">风铃/颂钵/木鱼</button>
+      </div>
+    </nav>
 
-      <a href="./tactile.html" class="proto-card block bg-[var(--card)] border border-[var(--card-border)] hover:border-[var(--foreground)] rounded-2xl p-5 no-underline">
-        <div class="flex items-center justify-between mb-2">
-          <span class="font-mono-tabular text-xs text-[var(--muted-foreground)]">02 · TACTILE LAB</span>
-          <span class="text-xs text-[var(--foreground)]">进入体验 →</span>
-        </div>
-        <h2 class="text-base font-medium text-[var(--foreground)] mb-1">手感实验室（声控与电子盘串）</h2>
-        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
-          4 轴体机械键盘试轴器（麻将/石子/青轴/雨滴）、复古实体开关板（拨动开关/棘轮旋钮/拉绳灯/气泡膜/快门）与电子枯山水沙盘。
-        </p>
-      </a>
+    <!-- Main Stage -->
+    <main class="stage-container">
 
-      <a href="./sora.html" class="proto-card block bg-[var(--card)] border border-[var(--card-border)] hover:border-[var(--foreground)] rounded-2xl p-5 no-underline">
-        <div class="flex items-center justify-between mb-2">
-          <span class="font-mono-tabular text-xs text-[var(--muted-foreground)]">03 · SŌRA</span>
-          <span class="text-xs text-[var(--foreground)]">进入体验 →</span>
+      <!-- ===================================================== -->
+      <!-- PANEL 1: CNC MECHANICAL KEYBOARD                      -->
+      <!-- ===================================================== -->
+      <section id="panel-keyboard" class="panel active">
+        <div class="control-card">
+          <div class="chip-row">
+            <button type="button" data-switch="mahjong" class="sw-btn chip active">麻将音</button>
+            <button type="button" data-switch="pebble" class="sw-btn chip">石子音</button>
+            <button type="button" data-switch="blue" class="sw-btn chip">青轴</button>
+            <button type="button" data-switch="rain" class="sw-btn chip">雨滴音</button>
+          </div>
+          <div class="swatch-row">
+            <button type="button" data-theme="retro" class="kc-theme-btn swatch active" style="background:linear-gradient(135deg,#e8e3d8 50%,#c85532 50%)" aria-label="复古灰白"></button>
+            <button type="button" data-theme="carbon" class="kc-theme-btn swatch" style="background:linear-gradient(135deg,#272a30 50%,#d98c2b 50%)" aria-label="工业黑橘"></button>
+            <button type="button" data-theme="matcha" class="kc-theme-btn swatch" style="background:linear-gradient(135deg,#d7ded0 50%,#4f6d52 50%)" aria-label="抹茶绿"></button>
+            <button type="button" data-theme="brass" class="kc-theme-btn swatch" style="background:linear-gradient(135deg,#3c342b 50%,#b5925b 50%)" aria-label="胡桃黄铜"></button>
+          </div>
         </div>
-        <h2 class="text-base font-medium text-[var(--foreground)] mb-1">静谧 · 光阴与声景仪</h2>
-        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
-          实时太阳地平线天光、专注节拍表盘与四轨实时合成环境声景（细雨 / 晚风 / 颂钵 / 炉火）。
-        </p>
-      </a>
-    </div>
 
-    <footer class="pt-4 text-xs text-[var(--muted-foreground)] opacity-75 text-center">
-      纯前端离线运行 · Web Audio &amp; High-DPI Canvas
-    </footer>
-  </main>
+        <div id="kb-chassis" class="cnc-chassis">
+          <span class="screw sc-tl"></span>
+          <span class="screw sc-tr"></span>
+          <span class="screw sc-bl"></span>
+          <span class="screw sc-br"></span>
+
+          <div class="chassis-head">
+            <div class="chassis-title-wrap">
+              <span class="status-dot"></span>
+              <span id="kb-badge" class="mono-text">CNC-12 · 麻将音 (45g)</span>
+            </div>
+            <span id="kb-last-key" class="mono-text muted-inline">PBT 球帽</span>
+          </div>
+
+          <div class="plate-well">
+            <div id="keycap-grid" class="keycap-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- PANEL 2: INDUSTRIAL METAL FIDGET DECK                 -->
+      <!-- ===================================================== -->
+      <section id="panel-fidget" class="panel">
+        <div class="fidget-grid">
+          <!-- Aviation Toggles -->
+          <div class="metal-deck">
+            <span class="screw sc-tl"></span>
+            <span class="screw sc-tr"></span>
+            <span class="screw sc-bl"></span>
+            <span class="screw sc-br"></span>
+            <div class="deck-head">
+              <span class="mono-label">AVIATION TOGGLES</span>
+              <span id="toggle-count-label" class="mono-amber">0 / 4 ON</span>
+            </div>
+            <div class="toggle-bank">
+              <div class="toggle-col">
+                <div class="jewel-led"></div>
+                <div class="chrome-toggle" data-on="false">
+                  <div class="hex-nut"><div class="bushing-ring"><div class="socket-hole"></div></div></div>
+                  <div class="bat-lever"></div>
+                </div>
+                <span class="mono-sub">MAIN</span>
+              </div>
+              <div class="toggle-col">
+                <div class="jewel-led"></div>
+                <div class="chrome-toggle" data-on="false">
+                  <div class="hex-nut"><div class="bushing-ring"><div class="socket-hole"></div></div></div>
+                  <div class="bat-lever"></div>
+                </div>
+                <span class="mono-sub">AUX 1</span>
+              </div>
+              <div class="toggle-col">
+                <div class="jewel-led"></div>
+                <div class="chrome-toggle" data-on="false">
+                  <div class="hex-nut"><div class="bushing-ring"><div class="socket-hole"></div></div></div>
+                  <div class="bat-lever"></div>
+                </div>
+                <span class="mono-sub">GAIN</span>
+              </div>
+              <div class="toggle-col">
+                <div class="jewel-led"></div>
+                <div class="chrome-toggle" data-on="false">
+                  <div class="hex-nut"><div class="bushing-ring"><div class="socket-hole"></div></div></div>
+                  <div class="bat-lever"></div>
+                </div>
+                <span class="mono-sub">TAPE</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Knurled Dial + Shutter Row -->
+          <div class="fidget-split">
+            <div class="metal-deck center-deck">
+              <div class="deck-head full-w">
+                <span class="mono-label">棘轮旋钮</span>
+                <span id="dial-step" class="mono-amber">00</span>
+              </div>
+              <div id="rotary-knob" class="knurled-dial">
+                <div id="rotary-indicator" class="dial-face">
+                  <div class="dial-notch"></div>
+                </div>
+              </div>
+              <span class="deck-hint">手指滑动旋转</span>
+            </div>
+
+            <div class="metal-deck center-deck">
+              <div class="deck-head full-w">
+                <span class="mono-label">机械快门</span>
+                <span id="shutter-count" class="mono-amber">000</span>
+              </div>
+              <div class="shutter-pair">
+                <div class="shutter-collar">
+                  <button id="btn-shutter-red" type="button" class="shutter-cap cap-red" aria-label="红色快门"></button>
+                </div>
+                <div class="shutter-collar">
+                  <button id="btn-shutter-brass" type="button" class="shutter-cap cap-brass" aria-label="黄铜归零"></button>
+                </div>
+              </div>
+              <span class="deck-hint">红键咔嚓 · 金键归零</span>
+            </div>
+          </div>
+
+          <!-- Translucent LDPE Bubble Wrap -->
+          <div class="metal-deck">
+            <div class="deck-head">
+              <span class="mono-label">无限气泡膜</span>
+              <button id="btn-refill-bubbles" type="button" class="link-btn">换一张新的</button>
+            </div>
+            <div class="bubble-sheet">
+              <div id="bubble-grid" class="bubble-grid"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- PANEL 3: 3D NORMAL-LIT ZEN SAND GARDEN                -->
+      <!-- ===================================================== -->
+      <section id="panel-sand" class="panel">
+        <div class="control-card">
+          <div class="chip-row">
+            <button type="button" data-rake="5" class="rake-btn chip active">五齿细耙</button>
+            <button type="button" data-rake="3" class="rake-btn chip">三齿深沟</button>
+            <button type="button" data-rake="stone" class="rake-btn chip">放置苔石</button>
+          </div>
+          <button id="btn-smooth-sand" type="button" class="pill-btn">抚平沙面</button>
+        </div>
+
+        <div class="hinoki-frame">
+          <div class="hinoki-inner">
+            <canvas id="sand-canvas" class="sand-canvas"></canvas>
+            <span class="sand-badge">指尖轻划 · 实时法线光照</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- PANEL 4: HAMMERED HANDPAN & WALNUT KALIMBA            -->
+      <!-- ===================================================== -->
+      <section id="panel-melody" class="panel">
+        <div class="control-card">
+          <div class="chip-row">
+            <button type="button" data-inst="handpan" class="inst-btn chip active">氮化钢空灵鼓</button>
+            <button type="button" data-inst="kalimba" class="inst-btn chip">胡桃木拇指琴</button>
+          </div>
+          <div class="chip-row">
+            <button type="button" data-scale="major" class="scale-btn chip-sm active">治愈大调</button>
+            <button type="button" data-scale="sakura" class="scale-btn chip-sm">樱吹雪</button>
+            <button type="button" data-scale="deep" class="scale-btn chip-sm">深海</button>
+          </div>
+        </div>
+
+        <div class="instrument-stage">
+          <canvas id="melody-ripple-canvas" class="ripple-canvas"></canvas>
+
+          <div id="view-handpan" class="inst-view active">
+            <div class="handpan-shell">
+              <button type="button" data-note-idx="0" class="tone-field ding-pad">
+                <span class="note-label">D3</span>
+                <span class="note-sub">DING</span>
+              </button>
+              <div id="handpan-ring" class="handpan-ring"></div>
+            </div>
+            <p class="stage-tip">天然五声音阶 · 闭眼乱按都好听</p>
+          </div>
+
+          <div id="view-kalimba" class="inst-view">
+            <div class="walnut-box">
+              <div class="soundhole"></div>
+              <div class="steel-bridge"></div>
+              <div id="kalimba-tines" class="kalimba-tines"></div>
+            </div>
+            <p class="stage-tip">轻拨拉丝弹簧钢片 · 温暖胡桃木共鸣</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- PANEL 5: POCKET LO-FI HARDWARE SEQUENCER              -->
+      <!-- ===================================================== -->
+      <section id="panel-beat" class="panel">
+        <div class="synth-deck">
+          <div class="synth-top">
+            <div class="oled-screen">
+              <div class="oled-col">
+                <span class="oled-k">TEMPO</span>
+                <span id="seq-bpm-val" class="oled-v">86 BPM</span>
+              </div>
+              <div class="oled-div"></div>
+              <div class="oled-col">
+                <span class="oled-k">GROOVE</span>
+                <span id="seq-preset-name" class="oled-v-sm">LO-FI CAFE</span>
+              </div>
+            </div>
+
+            <div class="synth-btns">
+              <button id="btn-seq-play" type="button" class="play-btn">▶ 播放</button>
+              <button id="btn-seq-random" type="button" class="dark-btn">随机</button>
+              <button id="btn-seq-clear" type="button" class="ghost-btn">清空</button>
+            </div>
+          </div>
+
+          <div class="synth-bar">
+            <label class="bpm-wrap">
+              <span>BPM</span>
+              <input id="seq-bpm" type="range" min="72" max="126" value="86" class="clean-range" />
+            </label>
+            <div class="chip-row">
+              <button type="button" data-preset="lofi" class="preset-beat synth-chip active">咖啡馆</button>
+              <button type="button" data-preset="citypop" class="preset-beat synth-chip">CityPop</button>
+              <button type="button" data-preset="rain" class="preset-beat synth-chip">雨夜</button>
+            </div>
+          </div>
+
+          <div class="seq-scroll">
+            <div class="seq-matrix">
+              <div class="seq-row led-row">
+                <span class="track-label">1-16</span>
+                <div id="step-leds" class="step-grid"></div>
+              </div>
+              <div id="seq-tracks" class="seq-tracks"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- PANEL 6: GLASS CHIME · BRASS BOWL · CAMPHOR FISH      -->
+      <!-- ===================================================== -->
+      <section id="panel-zen" class="panel">
+        <div class="zen-grid">
+          <!-- Blown Glass Chime -->
+          <div class="zen-card">
+            <div class="card-head">
+              <span class="card-label">吹制玻璃风铃</span>
+              <button id="btn-auto-breeze" type="button" class="pill-btn-sm">微风：关</button>
+            </div>
+            <div id="chime-pendulum" class="chime-pendulum">
+              <div class="chime-cord"></div>
+              <div class="glass-bell">
+                <div class="brass-clapper"></div>
+              </div>
+              <div class="chime-cord short"></div>
+              <div class="washi-strip"><span>清风来</span></div>
+            </div>
+            <span class="card-hint">轻拂铃身或开启微风</span>
+          </div>
+
+          <!-- Hammered Brass Singing Bowl -->
+          <div class="zen-card">
+            <div class="card-head">
+              <span class="card-label">锤纹黄铜颂钵</span>
+              <span class="mono-sub-dark">432 Hz</span>
+            </div>
+            <div class="bowl-stage">
+              <button id="btn-singing-bowl" type="button" class="brass-bowl" aria-label="敲击颂钵">
+                <span class="brass-interior"><span class="serif-label">静心</span></span>
+                <span id="bowl-aura" class="bowl-aura"></span>
+              </button>
+            </div>
+            <span class="card-hint">轻敲钵沿 · 悠长泛音</span>
+          </div>
+
+          <!-- Camphor Wooden Fish -->
+          <div class="zen-card">
+            <div class="card-head">
+              <span class="card-label">香樟木鱼</span>
+              <span class="mono-sub-dark">累计 <strong id="merit-count">0</strong></span>
+            </div>
+            <div id="fish-stage" class="fish-stage">
+              <button id="btn-wooden-fish" type="button" class="fish-btn" aria-label="敲击木鱼">
+                <svg width="136" height="112" viewBox="0 0 142 118" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <radialGradient id="woodBody" cx="38%" cy="32%" r="68%">
+                      <stop offset="0%" stop-color="#c98e5b"/>
+                      <stop offset="52%" stop-color="#8b552c"/>
+                      <stop offset="100%" stop-color="#4e2d15"/>
+                    </radialGradient>
+                  </defs>
+                  <ellipse cx="71" cy="103" rx="48" ry="8" fill="#000" opacity="0.25"/>
+                  <path d="M22 62C22 32 45 16 74 16C104 16 122 35 122 62C122 86 102 98 72 98C42 98 22 86 22 62Z" fill="url(#woodBody)" stroke="#3d220f" stroke-width="2"/>
+                  <path d="M32 54C34 34 52 24 74 24C94 24 109 34 113 48" stroke="#f2cfa6" stroke-width="2.2" stroke-linecap="round" opacity="0.32"/>
+                  <path d="M68 60H118" stroke="#261306" stroke-width="7.5" stroke-linecap="round"/>
+                  <circle cx="64" cy="60" r="8" fill="#261306"/>
+                </svg>
+              </button>
+            </div>
+            <div class="chip-row">
+              <button type="button" data-word="心静 +1" class="word-btn chip-sm active">心静</button>
+              <button type="button" data-word="功德 +1" class="word-btn chip-sm">功德</button>
+              <button type="button" data-word="好运 +1" class="word-btn chip-sm">好运</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+  <script src="./app.js"></script>
 </body>
 </html>
