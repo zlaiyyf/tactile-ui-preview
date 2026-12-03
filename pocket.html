@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>口袋乐器 · POCKET SOUND</title>
+  <meta name="description" content="三款闭眼乱按都好听的微型乐器原型：空灵鼓/拇指琴、口袋 Lo-fi 节奏机、江户风铃/颂钵/木鱼。" />
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./tailwindcss.min.js"></script>
+  <script src="./nav.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+    }
+
+    .font-mono-tabular {
+      font-family: "SF Mono", "JetBrains Mono", "Menlo", "Consolas", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .font-serif-cn {
+      font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+    }
+
+    .surface-grain {
+      position: relative;
+    }
+    .surface-grain::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    .tab-panel.hidden {
+      display: none;
+    }
+
+    /* Handpan pad press */
+    .pan-pad {
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), filter 0.15s ease;
+    }
+    .pan-pad.hit {
+      transform: scale(0.93);
+      filter: brightness(1.18);
+    }
+
+    /* Kalimba metal tine vibration */
+    @keyframes tine-vibrate {
+      0% { transform: translateY(0) scaleY(1); }
+      20% { transform: translateY(4px) scaleY(1.02); }
+      45% { transform: translateY(-2px) scaleY(0.99); }
+      70% { transform: translateY(1.5px); }
+      100% { transform: translateY(0); }
+    }
+    .kalimba-tine {
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transform-origin: top center;
+      transition: filter 0.15s ease;
+    }
+    .kalimba-tine.vibrating {
+      animation: tine-vibrate 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      filter: brightness(1.15);
+    }
+
+    /* Sequencer step pad */
+    .seq-pad {
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      border-radius: 7px;
+      transition: transform 0.08s ease, background-color 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+    }
+    .seq-pad:active {
+      transform: scale(0.92);
+    }
+
+    /* Wind chime sway */
+    .chime-pendulum {
+      transform-origin: top center;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Floating merit text */
+    @keyframes float-up {
+      0% { opacity: 0; transform: translate(-50%, 4px) scale(0.9); }
+      20% { opacity: 1; transform: translate(-50%, -8px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -44px) scale(1.04); }
+    }
+    .float-word {
+      position: absolute;
+      left: 50%;
+      top: 26%;
+      pointer-events: none;
+      animation: float-up 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Hairline range */
+    input[type="range"].clean-range {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].clean-range::-webkit-slider-runnable-track {
+      height: 2px;
+      border-radius: 999px;
+      background: var(--border);
+    }
+    input[type="range"].clean-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      background: var(--foreground);
+      border: 2px solid var(--card);
+      margin-top: -5.5px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-8 flex flex-col gap-6">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div class="flex items-baseline gap-3">
+        <h1 class="text-lg sm:text-xl font-medium tracking-tight text-[var(--foreground)]">
+          口袋乐器 <span class="font-mono-tabular text-xs font-normal text-[var(--muted-foreground)] ml-1 tracking-wider">POCKET SOUND</span>
+        </h1>
+        <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline">闭眼乱按都好听 · 三款微型乐器原型</span>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline">空间混响</span>
+        <button
+          id="btn-reverb"
+          type="button"
+          class="px-3 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--foreground)] transition-colors"
+        >
+          回声：开
+        </button>
+      </div>
+    </header>
+
+    <!-- Instrument Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="melody" class="tab-btn px-4 py-2 rounded-full text-xs font-medium bg-[var(--foreground)] text-[var(--background)] transition-colors">
+        01 · 空灵鼓 &amp; 拇指琴
+      </button>
+      <button role="tab" aria-selected="false" data-tab="beat" class="tab-btn px-4 py-2 rounded-full text-xs font-medium bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] transition-colors">
+        02 · 口袋 Lo-fi 节奏机
+      </button>
+      <button role="tab" aria-selected="false" data-tab="zen" class="tab-btn px-4 py-2 rounded-full text-xs font-medium bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] transition-colors">
+        03 · 风铃 · 颂钵 · 木鱼
+      </button>
+    </nav>
+
+    <!-- ======================================================= -->
+    <!-- TAB 1: HANDPAN & KALIMBA (PENTATONIC MELODY)            -->
+    <!-- ======================================================= -->
+    <section id="panel-melody" class="tab-panel flex flex-col gap-5">
+      <!-- Controls -->
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-4 sm:p-5 surface-grain flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-2">
+          <button data-inst="handpan" class="inst-btn px-3.5 py-1.5 rounded-full text-xs bg-[var(--foreground)] text-[var(--background)] transition-colors">空灵鼓 · Handpan</button>
+          <button data-inst="kalimba" class="inst-btn px-3.5 py-1.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">拇指琴 · Kalimba</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-[var(--muted-foreground)]">调式</span>
+          <button data-scale="major" class="scale-btn px-3 py-1 rounded-full text-xs bg-[var(--background)] border border-[var(--foreground)] text-[var(--foreground)]">大调五声 · 治愈</button>
+          <button data-scale="sakura" class="scale-btn px-3 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">樱吹雪 · 日系</button>
+          <button data-scale="deep" class="scale-btn px-3 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">深海 · 冥想</button>
+        </div>
+      </div>
+
+      <!-- Interactive Stage -->
+      <div class="relative bg-[var(--card)] border border-[var(--card-border)] rounded-3xl p-5 sm:p-8 surface-grain overflow-hidden flex flex-col items-center justify-center min-h-[380px]">
+        <!-- Subtle ripple background canvas -->
+        <canvas id="melody-ripple-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+        <!-- Handpan View -->
+        <div id="view-handpan" class="relative z-10 flex flex-col items-center gap-4 w-full">
+          <div class="relative w-72 h-72 sm:w-80 sm:h-80 rounded-full flex items-center justify-center border border-[var(--border)]" style="background: radial-gradient(circle at 38% 32%, #4a4d54 0%, #2a2c31 62%, #1d1f23 100%); box-shadow: 0 18px 40px rgba(0,0,0,0.28), inset 0 2px 6px rgba(255,255,255,0.18);">
+            <!-- Center Ding (Root Note) -->
+            <button data-note-idx="0" class="pan-pad absolute w-20 h-20 sm:w-24 sm:h-24 rounded-full flex flex-col items-center justify-center border border-white/15" style="background: radial-gradient(circle at 38% 32%, #686b72, #383b42); color: #f3f0e8; box-shadow: inset 0 2px 6px rgba(255,255,255,0.2), 0 4px 10px rgba(0,0,0,0.3);">
+              <span class="note-label font-mono-tabular text-sm font-medium">D3</span>
+              <span class="font-mono-tabular text-xs opacity-60">1</span>
+            </button>
+            <!-- 8 Surrounding Tone Fields populated by JS -->
+            <div id="handpan-ring" class="absolute inset-0"></div>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)]">点击音舌或按键盘 <code class="font-mono-tabular px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">1 - 9</code> · 任意组合皆为协和音程</span>
+        </div>
+
+        <!-- Kalimba View -->
+        <div id="view-kalimba" class="hidden relative z-10 flex flex-col items-center gap-4 w-full">
+          <!-- Warm Walnut Soundbox -->
+          <div class="relative w-full max-w-md rounded-3xl px-4 sm:px-6 pt-6 pb-8 border border-black/20" style="background: linear-gradient(180deg, #9c6f4a 0%, #7d5436 55%, #654229 100%); box-shadow: 0 16px 36px rgba(0,0,0,0.26), inset 0 2px 4px rgba(255,235,210,0.22);">
+            <!-- Soundhole -->
+            <div class="w-16 h-16 rounded-full mx-auto mb-3 border border-black/30" style="background: radial-gradient(circle, #2a1a10 55%, #462b1a 100%); box-shadow: inset 0 4px 10px rgba(0,0,0,0.65);"></div>
+            <!-- Metal Bridge Bar -->
+            <div class="w-full h-2 rounded-full mb-1" style="background: linear-gradient(180deg, #e5e7eb, #9ca3af);"></div>
+            <!-- 9 Steel Tines -->
+            <div id="kalimba-tines" class="flex items-start justify-center gap-1.5 sm:gap-2 pt-1 min-h-[185px]">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)]">轻拨金属琴键或按键盘 <code class="font-mono-tabular px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">1 - 9</code> · 温暖胡桃木共鸣</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- TAB 2: POCKET LO-FI BEAT MAKER (16-STEP SEQUENCER)      -->
+    <!-- ======================================================= -->
+    <section id="panel-beat" class="tab-panel hidden flex flex-col gap-5">
+      <!-- Transport & Presets -->
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-4 sm:p-5 surface-grain flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <button id="btn-seq-play" type="button" class="px-4 py-2 rounded-full text-xs font-medium bg-[var(--foreground)] text-[var(--background)] hover:opacity-90 transition-opacity flex items-center gap-1.5">
+            <span id="seq-play-label">播放节拍</span>
+          </button>
+          <button id="btn-seq-random" type="button" class="px-3 py-2 rounded-full text-xs border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--foreground)] transition-colors">
+            随机灵感
+          </button>
+          <button id="btn-seq-clear" type="button" class="px-3 py-2 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+            清空
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs text-[var(--muted-foreground)]">BPM</span>
+            <input id="seq-bpm" type="range" min="72" max="126" value="88" class="clean-range w-24" aria-label="节拍速度" />
+            <span id="seq-bpm-val" class="font-mono-tabular text-xs text-[var(--foreground)] w-7">88</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button data-preset="lofi" class="preset-beat px-2.5 py-1 rounded-full text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)]">咖啡馆</button>
+            <button data-preset="citypop" class="preset-beat px-2.5 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">CityPop</button>
+            <button data-preset="rain" class="preset-beat px-2.5 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">雨夜</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Industrial Sequencer Matrix -->
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-4 sm:p-6 surface-grain overflow-x-auto">
+        <div class="min-w-[580px] flex flex-col gap-3">
+          <!-- Step Indicator Row -->
+          <div class="grid grid-cols-[88px_repeat(16,1fr)] gap-1.5 items-center pb-1">
+            <span class="font-mono-tabular text-xs text-[var(--muted-foreground)]">STEP 1-16</span>
+            <div id="step-leds" class="contents"></div>
+          </div>
+
+          <!-- 4 Instrument Tracks -->
+          <div id="seq-tracks" class="flex flex-col gap-2.5"></div>
+        </div>
+      </div>
+
+      <p class="text-xs text-[var(--muted-foreground)] px-1">
+        点亮任意格子即可编排 16 步循环节拍；「电钢和弦」轨会自动随小节切换爵士五声和弦，怎么点都不会跑调。
+      </p>
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- TAB 3: WIND CHIME · SINGING BOWL · WOODEN FISH          -->
+    <!-- ======================================================= -->
+    <section id="panel-zen" class="tab-panel hidden grid grid-cols-1 md:grid-cols-3 gap-5">
+
+      <!-- 3A. Edo Wind Chime -->
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 sm:p-6 surface-grain flex flex-col items-center justify-between gap-4 min-h-[340px]">
+        <div class="w-full flex items-center justify-between">
+          <span class="text-xs tracking-wider text-[var(--muted-foreground)]">江户风铃 · CHIME</span>
+          <button id="btn-auto-breeze" type="button" class="px-2.5 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">
+            微风：关
+          </button>
+        </div>
+
+        <div id="chime-pendulum" class="chime-pendulum flex flex-col items-center py-2" title="点击轻拂风铃">
+          <div class="w-0.5 h-6 bg-[var(--border)]"></div>
+          <!-- Glass Bell Dome -->
+          <div class="w-16 h-14 rounded-t-full rounded-b-lg border border-[var(--border)] relative flex items-center justify-center" style="background: radial-gradient(circle at 35% 30%, rgba(186,230,253,0.45), rgba(148,163,184,0.14)); box-shadow: inset 0 2px 6px rgba(255,255,255,0.45);">
+            <div class="w-2.5 h-2.5 rounded-full bg-[var(--foreground)] opacity-70 translate-y-4"></div>
+          </div>
+          <div class="w-0.5 h-6 bg-[var(--border)]"></div>
+          <!-- Tanzaku Paper Strip -->
+          <div class="w-7 h-20 rounded-sm border border-[var(--border)] flex items-center justify-center shadow-sm" style="background: linear-gradient(180deg, #f5efe6 0%, #e8dcc8 100%); color: #5c4b3b;">
+            <span class="font-serif-cn text-xs" style="writing-mode: vertical-rl; letter-spacing: 0.25em;">夏风清</span>
+          </div>
+        </div>
+
+        <span class="text-xs text-[var(--muted-foreground)]">轻点风铃或开启自动微风</span>
+      </div>
+
+      <!-- 3B. Singing Bowl -->
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 sm:p-6 surface-grain flex flex-col items-center justify-between gap-4 min-h-[340px] relative overflow-hidden">
+        <div class="w-full flex items-center justify-between relative z-10">
+          <span class="text-xs tracking-wider text-[var(--muted-foreground)]">尼泊尔颂钵 · BOWL</span>
+          <span id="bowl-freq-label" class="font-mono-tabular text-xs text-[var(--muted-foreground)]">432 Hz</span>
+        </div>
+
+        <button id="btn-singing-bowl" type="button" class="relative z-10 w-36 h-36 rounded-full flex items-center justify-center cursor-pointer transition-transform active:scale-95" style="background: radial-gradient(circle at 35% 30%, #d4b072 0%, #9f793e 60%, #6b4e22 100%); box-shadow: 0 14px 30px rgba(0,0,0,0.28), inset 0 3px 8px rgba(255,244,214,0.45);" aria-label="敲击颂钵">
+          <div class="w-24 h-24 rounded-full border border-amber-100/25 flex items-center justify-center" style="background: radial-gradient(circle at 50% 50%, #5c421d 0%, #8c6832 100%);">
+            <span class="font-serif-cn text-sm tracking-widest text-amber-100/90">静心</span>
+          </div>
+          <span id="bowl-aura" class="absolute inset-0 rounded-full border-2 border-amber-300/60 opacity-0 pointer-events-none"></span>
+        </button>
+
+        <span class="text-xs text-[var(--muted-foreground)] relative z-10">轻敲钵体，聆听悠长泛音</span>
+      </div>
+
+      <!-- 3C. Cyber Wooden Fish -->
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 sm:p-6 surface-grain flex flex-col items-center justify-between gap-4 min-h-[340px] relative overflow-hidden">
+        <div class="w-full flex items-center justify-between">
+          <span class="text-xs tracking-wider text-[var(--muted-foreground)]">赛博木鱼 · MOKU</span>
+          <span class="font-mono-tabular text-xs text-[var(--foreground)]">功德 <strong id="merit-count">0</strong></span>
+        </div>
+
+        <div id="fish-stage" class="relative flex items-center justify-center w-full flex-1">
+          <button id="btn-wooden-fish" type="button" class="cursor-pointer transition-transform active:scale-92 p-3" aria-label="敲击木鱼">
+            <svg width="128" height="106" viewBox="0 0 128 106" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <ellipse cx="64" cy="94" rx="42" ry="7" fill="currentColor" opacity="0.12" />
+              <path d="M20 56C20 30 40 16 66 16C92 16 108 32 108 56C108 77 91 88 64 88C37 88 20 77 20 56Z" fill="#a06c44" stroke="#6f4729" stroke-width="2.5"/>
+              <path d="M26 52C26 32 43 21 65 21C85 21 98 31 101 46" stroke="#d4a373" stroke-width="2" stroke-linecap="round" opacity="0.45"/>
+              <path d="M62 54H105" stroke="#472b17" stroke-width="5.5" stroke-linecap="round"/>
+              <circle cx="58" cy="54" r="6" fill="#472b17"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button data-word="心静 +1" class="word-btn px-2.5 py-1 rounded-full text-xs bg-[var(--background)] border border-[var(--foreground)] text-[var(--foreground)]">心静</button>
+          <button data-word="功德 +1" class="word-btn px-2.5 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)]">功德</button>
+          <button data-word="好运 +1" class="word-btn px-2.5 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)]">好运</button>
+        </div>
+      </div>
+
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      // =========================================================
+      // 0. Lush Web Audio Engine with Spatial Echo
+      // =========================================================
+      let audioCtx = null;
+      let masterOut = null;
+      let echoSend = null;
+      let echoEnabled = true;
+      let noiseBuf = null;
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+
+          masterOut = audioCtx.createGain();
+          masterOut.gain.value = 0.85;
+          masterOut.connect(audioCtx.destination);
+
+          // Warm stereo-like feedback delay for musical bloom
+          echoSend = audioCtx.createGain();
+          echoSend.gain.value = echoEnabled ? 0.34 : 0.0001;
+
+          const delay = audioCtx.createDelay(1.0);
+          delay.delayTime.value = 0.32;
+          const fb = audioCtx.createGain();
+          fb.gain.value = 0.38;
+          const lp = audioCtx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 2400;
+
+          echoSend.connect(delay);
+          delay.connect(lp);
+          lp.connect(fb);
+          fb.connect(delay);
+          lp.connect(masterOut);
+
+          const len = audioCtx.sampleRate * 1.2;
+          noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      const btnReverb = document.getElementById('btn-reverb');
+      btnReverb.addEventListener('click', () => {
+        echoEnabled = !echoEnabled;
+        btnReverb.textContent = echoEnabled ? '回声：开' : '回声：关';
+        if (echoSend && audioCtx) {
+          echoSend.gain.setTargetAtTime(echoEnabled ? 0.34 : 0.0001, audioCtx.currentTime, 0.06);
+        }
+      });
+
+      // =========================================================
+      // Tab Navigation
+      // =========================================================
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+      let currentTab = 'melody';
+
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentTab = btn.dataset.tab;
+          tabBtns.forEach((b) => {
+            const active = b.dataset.tab === currentTab;
+            b.setAttribute('aria-selected', String(active));
+            b.className = active
+              ? 'tab-btn px-4 py-2 rounded-full text-xs font-medium bg-[var(--foreground)] text-[var(--background)] transition-colors'
+              : 'tab-btn px-4 py-2 rounded-full text-xs font-medium bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] transition-colors';
+          });
+          tabPanels.forEach((p) => p.classList.toggle('hidden', p.id !== `panel-${currentTab}`));
+          if (currentTab === 'melody') resizeRippleCanvas();
+        });
+      });
+
+      // =========================================================
+      // 1. HANDPAN & KALIMBA
+      // =========================================================
+      const scales = {
+        major: [
+          { name: 'D3', freq: 146.83 },
+          { name: 'A3', freq: 220.00 },
+          { name: 'B3', freq: 246.94 },
+          { name: 'D4', freq: 293.66 },
+          { name: 'E4', freq: 329.63 },
+          { name: 'F#4', freq: 369.99 },
+          { name: 'A4', freq: 440.00 },
+          { name: 'B4', freq: 493.88 },
+          { name: 'D5', freq: 587.33 },
+        ],
+        sakura: [
+          { name: 'D3', freq: 146.83 },
+          { name: 'A3', freq: 220.00 },
+          { name: 'Bb3', freq: 233.08 },
+          { name: 'D4', freq: 293.66 },
+          { name: 'E4', freq: 329.63 },
+          { name: 'F4', freq: 349.23 },
+          { name: 'A4', freq: 440.00 },
+          { name: 'Bb4', freq: 466.16 },
+          { name: 'D5', freq: 587.33 },
+        ],
+        deep: [
+          { name: 'C3', freq: 130.81 },
+          { name: 'G3', freq: 196.00 },
+          { name: 'Bb3', freq: 233.08 },
+          { name: 'C4', freq: 261.63 },
+          { name: 'D4', freq: 293.66 },
+          { name: 'Eb4', freq: 311.13 },
+          { name: 'G4', freq: 392.00 },
+          { name: 'Bb4', freq: 466.16 },
+          { name: 'C5', freq: 523.25 },
+        ],
+      };
+
+      let currentInst = 'handpan';
+      let currentScale = 'major';
+
+      function playHandpanNote(freq) {
+        const ctx = ensureAudio();
+        const now = ctx.currentTime;
+        const noteOut = ctx.createGain();
+        noteOut.gain.setValueAtTime(0.001, now);
+        noteOut.gain.linearRampToValueAtTime(0.36, now + 0.012);
+        noteOut.gain.exponentialRampToValueAtTime(0.0008, now + 2.4);
+        noteOut.connect(masterOut);
+        noteOut.connect(echoSend);
+
+        // Fundamental + octave + fifth harmonic (steel pan timbre)
+        [1, 2, 2.99].forEach((mult, idx) => {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq * mult, now);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(idx === 0 ? 0.72 : idx === 1 ? 0.22 : 0.08, now);
+          g.gain.exponentialRampToValueAtTime(0.0005, now + (idx === 0 ? 2.3 : 1.1));
+          osc.connect(g).connect(noteOut);
+          osc.start(now);
+          osc.stop(now + 2.5);
+        });
+      }
+
+      function playKalimbaNote(freq) {
+        const ctx = ensureAudio();
+        const now = ctx.currentTime;
+        const f = freq * 2; // Kalimba sits one octave brighter
+        const noteOut = ctx.createGain();
+        noteOut.gain.setValueAtTime(0.001, now);
+        noteOut.gain.linearRampToValueAtTime(0.34, now + 0.005);
+        noteOut.gain.exponentialRampToValueAtTime(0.0008, now + 1.55);
+        noteOut.connect(masterOut);
+        noteOut.connect(echoSend);
+
+        // Plucked metallic tine + warm wooden body
+        const osc1 = ctx.createOscillator();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(f, now);
+        const osc2 = ctx.createOscillator();
+        osc2.type = 'triangle';
+        osc2.frequency.setValueAtTime(f * 2.75, now);
+        const g2 = ctx.createGain();
+        g2.gain.setValueAtTime(0.14, now);
+        g2.gain.exponentialRampToValueAtTime(0.0005, now + 0.14);
+
+        osc1.connect(noteOut);
+        osc2.connect(g2).connect(noteOut);
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 1.6);
+        osc2.stop(now + 0.2);
+      }
+
+      // Ripple canvas behind Handpan / Kalimba
+      const rippleCanvas = document.getElementById('melody-ripple-canvas');
+      const rippleCtx = rippleCanvas.getContext('2d');
+      let ripples = [];
+
+      function resizeRippleCanvas() {
+        const rect = rippleCanvas.getBoundingClientRect();
+        if (rect.width === 0) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        rippleCanvas.width = Math.floor(rect.width * dpr);
+        rippleCanvas.height = Math.floor(rect.height * dpr);
+        rippleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function spawnRipple(clientX, clientY) {
+        const rect = rippleCanvas.getBoundingClientRect();
+        const x = clientX ? clientX - rect.left : rect.width / 2;
+        const y = clientY ? clientY - rect.top : rect.height / 2;
+        ripples.push({ x, y, r: 12, alpha: 0.42 });
+      }
+
+      function renderRipples() {
+        const rect = rippleCanvas.getBoundingClientRect();
+        if (rect.width > 0 && ripples.length > 0) {
+          rippleCtx.clearRect(0, 0, rect.width, rect.height);
+          const fg = getComputedStyle(document.documentElement).getPropertyValue('--foreground').trim() || '#888';
+          ripples = ripples.filter((rp) => rp.alpha > 0.01);
+          ripples.forEach((rp) => {
+            rp.r += 2.2;
+            rp.alpha *= 0.962;
+            rippleCtx.beginPath();
+            rippleCtx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+            rippleCtx.strokeStyle = fg;
+            rippleCtx.globalAlpha = rp.alpha;
+            rippleCtx.lineWidth = 1.25;
+            rippleCtx.stroke();
+          });
+          rippleCtx.globalAlpha = 1;
+        }
+        requestAnimationFrame(renderRipples);
+      }
+      resizeRippleCanvas();
+      renderRipples();
+      window.addEventListener('resize', resizeRippleCanvas);
+
+      // Build Handpan Ring & Kalimba Tines
+      const handpanRing = document.getElementById('handpan-ring');
+      const kalimbaTinesEl = document.getElementById('kalimba-tines');
+
+      function buildMelodyInstruments() {
+        const notes = scales[currentScale];
+
+        // Update center ding
+        const centerPad = document.querySelector('#view-handpan [data-note-idx="0"]');
+        centerPad.querySelector('.note-label').textContent = notes[0].name;
+
+        // 8 outer pads in a circle
+        handpanRing.innerHTML = '';
+        for (let i = 1; i <= 8; i++) {
+          const angle = ((i - 1) / 8) * Math.PI * 2 - Math.PI / 2;
+          const radiusPct = 36;
+          const x = 50 + Math.cos(angle) * radiusPct;
+          const y = 50 + Math.sin(angle) * radiusPct;
+
+          const pad = document.createElement('button');
+          pad.type = 'button';
+          pad.dataset.noteIdx = String(i);
+          pad.className = 'pan-pad absolute w-14 h-14 sm:w-16 sm:h-16 -translate-x-1/2 -translate-y-1/2 rounded-full flex flex-col items-center justify-center border border-white/15';
+          pad.style.left = `${x}%`;
+          pad.style.top = `${y}%`;
+          pad.style.background = 'radial-gradient(circle at 38% 32%, #595c64, #32353b)';
+          pad.style.color = '#f3f0e8';
+          pad.style.boxShadow = 'inset 0 2px 5px rgba(255,255,255,0.18), 0 3px 8px rgba(0,0,0,0.32)';
+          pad.innerHTML = `<span class="font-mono-tabular text-xs font-medium">${notes[i].name}</span><span class="font-mono-tabular text-xs opacity-50">${i + 1}</span>`;
+          handpanRing.appendChild(pad);
+        }
+
+        // Kalimba: arrange symmetrically like a real kalimba (longest in middle)
+        const order = [7, 5, 3, 1, 0, 2, 4, 6, 8];
+        kalimbaTinesEl.innerHTML = '';
+        order.forEach((noteIdx) => {
+          const distFromCenter = Math.abs(order.indexOf(noteIdx) - 4);
+          const heightPx = 172 - distFromCenter * 15;
+          const tine = document.createElement('button');
+          tine.type = 'button';
+          tine.dataset.noteIdx = String(noteIdx);
+          tine.className = 'kalimba-tine w-8 sm:w-9 rounded-b-lg flex flex-col items-center justify-end pb-2.5 border border-black/15';
+          tine.style.height = `${heightPx}px`;
+          tine.style.background = 'linear-gradient(180deg, #e7e5e4 0%, #d6d3d1 70%, #a8a29e 100%)';
+          tine.style.color = '#292524';
+          tine.style.boxShadow = '0 4px 8px rgba(0,0,0,0.28), inset 0 1px 1px rgba(255,255,255,0.85)';
+          tine.innerHTML = `<span class="font-mono-tabular text-xs font-medium leading-none">${notes[noteIdx].name}</span><span class="font-mono-tabular text-xs opacity-55 mt-1 leading-none">${noteIdx + 1}</span>`;
+          kalimbaTinesEl.appendChild(tine);
+        });
+      }
+
+      function triggerMelodyNote(idx, clientX, clientY) {
+        const note = scales[currentScale][idx];
+        if (!note) return;
+        if (currentInst === 'handpan') {
+          playHandpanNote(note.freq);
+          const pad = document.querySelector(`#view-handpan [data-note-idx="${idx}"]`);
+          if (pad) {
+            pad.classList.add('hit');
+            setTimeout(() => pad.classList.remove('hit'), 150);
+          }
+        } else {
+          playKalimbaNote(note.freq);
+          const tine = document.querySelector(`#view-kalimba [data-note-idx="${idx}"]`);
+          if (tine) {
+            tine.classList.remove('vibrating');
+            void tine.offsetWidth;
+            tine.classList.add('vibrating');
+          }
+        }
+        spawnRipple(clientX, clientY);
+      }
+
+      document.getElementById('panel-melody').addEventListener('pointerdown', (e) => {
+        const pad = e.target.closest('[data-note-idx]');
+        if (!pad) return;
+        e.preventDefault();
+        triggerMelodyNote(Number(pad.dataset.noteIdx), e.clientX, e.clientY);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (currentTab !== 'melody' || e.repeat) return;
+        const num = Number(e.key);
+        if (num >= 1 && num <= 9) {
+          triggerMelodyNote(num - 1);
+        }
+      });
+
+      document.querySelectorAll('.inst-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentInst = btn.dataset.inst;
+          document.querySelectorAll('.inst-btn').forEach((b) => {
+            const active = b.dataset.inst === currentInst;
+            b.className = active
+              ? 'inst-btn px-3.5 py-1.5 rounded-full text-xs bg-[var(--foreground)] text-[var(--background)] transition-colors'
+              : 'inst-btn px-3.5 py-1.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors';
+          });
+          document.getElementById('view-handpan').classList.toggle('hidden', currentInst !== 'handpan');
+          document.getElementById('view-kalimba').classList.toggle('hidden', currentInst !== 'kalimba');
+        });
+      });
+
+      document.querySelectorAll('.scale-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentScale = btn.dataset.scale;
+          document.querySelectorAll('.scale-btn').forEach((b) => {
+            const active = b.dataset.scale === currentScale;
+            b.className = active
+              ? 'scale-btn px-3 py-1 rounded-full text-xs bg-[var(--background)] border border-[var(--foreground)] text-[var(--foreground)]'
+              : 'scale-btn px-3 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+          });
+          buildMelodyInstruments();
+        });
+      });
+
+      buildMelodyInstruments();
+
+      // =========================================================
+      // 2. POCKET LO-FI BEAT MAKER (16-STEP SEQUENCER)
+      // =========================================================
+      const tracks = [
+        { id: 'chord', name: '电钢和弦', color: '#d97706' },
+        { id: 'hat',   name: '踩镲 HAT', color: '#64748b' },
+        { id: 'snare', name: '军鼓 SNR', color: '#dc2626' },
+        { id: 'kick',  name: '底鼓 KIK', color: '#2563eb' },
+      ];
+
+      const presets = {
+        lofi: {
+          bpm: 86,
+          grid: [
+            [1,0,0,0, 0,0,1,0, 0,0,0,0, 1,0,0,0],
+            [1,0,1,0, 1,0,1,0, 1,0,1,1, 1,0,1,0],
+            [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1],
+            [1,0,0,0, 0,0,0,1, 1,0,1,0, 0,0,0,0],
+          ],
+        },
+        citypop: {
+          bpm: 112,
+          grid: [
+            [1,0,0,1, 0,0,1,0, 0,1,0,0, 1,0,0,0],
+            [1,1,1,0, 1,1,1,0, 1,1,1,0, 1,1,1,1],
+            [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+            [1,0,0,0, 0,0,1,0, 1,0,0,0, 0,0,1,0],
+          ],
+        },
+        rain: {
+          bpm: 78,
+          grid: [
+            [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,1,0],
+            [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,1,0,0],
+            [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+            [1,0,0,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+          ],
+        },
+      };
+
+      let seqGrid = presets.lofi.grid.map((row) => [...row]);
+      let seqPlaying = false;
+      let seqStep = 0;
+      let seqTimer = null;
+      let seqBpm = 86;
+
+      // Lush Lo-fi Rhodes Chords (4-bar harmonic progression)
+      const chordVoicings = [
+        [261.63, 329.63, 392.00, 493.88], // Cmaj7
+        [220.00, 261.63, 329.63, 392.00], // Am7
+        [174.61, 220.00, 261.63, 329.63], // Fmaj7
+        [196.00, 246.94, 293.66, 392.00], // G6
+      ];
+
+      function playDrum(trackId, step) {
+        const ctx = ensureAudio();
+        const now = ctx.currentTime;
+
+        if (trackId === 'kick') {
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(42, now + 0.11);
+          g.gain.setValueAtTime(0.65, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+          osc.connect(g).connect(masterOut);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (trackId === 'snare') {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuf;
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'bandpass';
+          hp.frequency.value = 1800;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.32, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          src.connect(hp).connect(g).connect(masterOut);
+          src.start(now, Math.random() * 0.4, 0.15);
+
+          const body = ctx.createOscillator();
+          const bg = ctx.createGain();
+          body.type = 'triangle';
+          body.frequency.setValueAtTime(195, now);
+          body.frequency.exponentialRampToValueAtTime(110, now + 0.06);
+          bg.gain.setValueAtTime(0.22, now);
+          bg.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          body.connect(bg).connect(masterOut);
+          body.start(now);
+          body.stop(now + 0.09);
+        } else if (trackId === 'hat') {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuf;
+          const hp = ctx.createBiquadFilter();
+          hp.type = 'highpass';
+          hp.frequency.value = 6800;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.16, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          src.connect(hp).connect(g).connect(masterOut);
+          src.start(now, Math.random() * 0.5, 0.055);
+        } else if (trackId === 'chord') {
+          const voicing = chordVoicings[Math.floor(step / 4) % chordVoicings.length];
+          const chordGain = ctx.createGain();
+          chordGain.gain.setValueAtTime(0.001, now);
+          chordGain.gain.linearRampToValueAtTime(0.14, now + 0.02);
+          chordGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.65);
+          const lp = ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 1500;
+          chordGain.connect(lp).connect(masterOut);
+          lp.connect(echoSend);
+
+          voicing.forEach((freq) => {
+            const osc = ctx.createOscillator();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.connect(chordGain);
+            osc.start(now);
+            osc.stop(now + 0.7);
+          });
+        }
+      }
+
+      const stepLedsEl = document.getElementById('step-leds');
+      const seqTracksEl = document.getElementById('seq-tracks');
+
+      function renderSequencer() {
+        stepLedsEl.innerHTML = '';
+        for (let s = 0; s < 16; s++) {
+          const led = document.createElement('div');
+          led.dataset.led = String(s);
+          led.className = 'h-1.5 rounded-full bg-[var(--border)] transition-colors';
+          stepLedsEl.appendChild(led);
+        }
+
+        seqTracksEl.innerHTML = '';
+        tracks.forEach((tr, rIdx) => {
+          const row = document.createElement('div');
+          row.className = 'grid grid-cols-[88px_repeat(16,1fr)] gap-1.5 items-center';
+
+          const label = document.createElement('span');
+          label.className = 'text-xs text-[var(--muted-foreground)] truncate';
+          label.textContent = tr.name;
+          row.appendChild(label);
+
+          for (let cIdx = 0; cIdx < 16; cIdx++) {
+            const pad = document.createElement('button');
+            pad.type = 'button';
+            pad.dataset.r = String(rIdx);
+            pad.dataset.c = String(cIdx);
+            const active = seqGrid[rIdx][cIdx] === 1;
+            const isBeatHead = cIdx % 4 === 0;
+            pad.className = 'seq-pad h-9 border';
+            pad.style.borderColor = active ? tr.color : 'var(--border)';
+            pad.style.background = active ? tr.color : isBeatHead ? 'var(--background)' : 'transparent';
+            pad.style.opacity = active ? '0.92' : '0.75';
+
+            pad.addEventListener('pointerdown', () => {
+              seqGrid[rIdx][cIdx] = seqGrid[rIdx][cIdx] ? 0 : 1;
+              const on = seqGrid[rIdx][cIdx] === 1;
+              pad.style.background = on ? tr.color : isBeatHead ? 'var(--background)' : 'transparent';
+              pad.style.borderColor = on ? tr.color : 'var(--border)';
+              pad.style.opacity = on ? '0.92' : '0.75';
+              if (on) playDrum(tr.id, cIdx);
+            });
+            row.appendChild(pad);
+          }
+          seqTracksEl.appendChild(row);
+        });
+      }
+
+      function tickSequencer() {
+        document.querySelectorAll('[data-led]').forEach((el) => {
+          const isCur = Number(el.dataset.led) === seqStep;
+          el.style.background = isCur ? 'var(--foreground)' : 'var(--border)';
+        });
+
+        tracks.forEach((tr, rIdx) => {
+          if (seqGrid[rIdx][seqStep] === 1) {
+            playDrum(tr.id, seqStep);
+          }
+        });
+
+        seqStep = (seqStep + 1) % 16;
+      }
+
+      function startSequencer() {
+        if (seqTimer) clearInterval(seqTimer);
+        seqPlaying = true;
+        document.getElementById('seq-play-label').textContent = '停止节拍';
+        const stepMs = (60 / seqBpm / 4) * 1000;
+        tickSequencer();
+        seqTimer = setInterval(tickSequencer, stepMs);
+      }
+
+      function stopSequencer() {
+        if (seqTimer) clearInterval(seqTimer);
+        seqTimer = null;
+        seqPlaying = false;
+        seqStep = 0;
+        document.getElementById('seq-play-label').textContent = '播放节拍';
+        document.querySelectorAll('[data-led]').forEach((el) => { el.style.background = 'var(--border)'; });
+      }
+
+      document.getElementById('btn-seq-play').addEventListener('click', () => {
+        if (seqPlaying) stopSequencer();
+        else startSequencer();
+      });
+
+      document.getElementById('btn-seq-clear').addEventListener('click', () => {
+        seqGrid = tracks.map(() => Array(16).fill(0));
+        renderSequencer();
+      });
+
+      document.getElementById('btn-seq-random').addEventListener('click', () => {
+        seqGrid = [
+          Array.from({ length: 16 }, (_, i) => (i % 4 === 0 || Math.random() < 0.16 ? 1 : 0)),
+          Array.from({ length: 16 }, () => (Math.random() < 0.55 ? 1 : 0)),
+          Array.from({ length: 16 }, (_, i) => (i === 4 || i === 12 ? 1 : Math.random() < 0.08 ? 1 : 0)),
+          Array.from({ length: 16 }, (_, i) => (i === 0 ? 1 : Math.random() < 0.22 ? 1 : 0)),
+        ];
+        renderSequencer();
+        if (!seqPlaying) startSequencer();
+      });
+
+      const bpmSlider = document.getElementById('seq-bpm');
+      const bpmValEl = document.getElementById('seq-bpm-val');
+      bpmSlider.addEventListener('input', (e) => {
+        seqBpm = Number(e.target.value);
+        bpmValEl.textContent = seqBpm;
+        if (seqPlaying) startSequencer();
+      });
+
+      document.querySelectorAll('.preset-beat').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = presets[btn.dataset.preset];
+          seqGrid = p.grid.map((r) => [...r]);
+          seqBpm = p.bpm;
+          bpmSlider.value = seqBpm;
+          bpmValEl.textContent = seqBpm;
+          renderSequencer();
+          startSequencer();
+        });
+      });
+
+      renderSequencer();
+
+      // =========================================================
+      // 3. WIND CHIME · SINGING BOWL · WOODEN FISH
+      // =========================================================
+      // 3A. Wind Chime
+      const chimeEl = document.getElementById('chime-pendulum');
+      const chimeFreqs = [1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0];
+      let breezeInterval = null;
+
+      function ringChime() {
+        const ctx = ensureAudio();
+        const now = ctx.currentTime;
+        const count = 2 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < count; i++) {
+          const t = now + i * (0.06 + Math.random() * 0.08);
+          const f = chimeFreqs[Math.floor(Math.random() * chimeFreqs.length)];
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, t);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.14, t + 0.008);
+          g.gain.exponentialRampToValueAtTime(0.0006, t + 1.8);
+          osc.connect(g).connect(masterOut);
+          g.connect(echoSend);
+          osc.start(t);
+          osc.stop(t + 1.85);
+        }
+        const angle = (Math.random() > 0.5 ? 1 : -1) * (9 + Math.random() * 7);
+        chimeEl.style.transform = `rotate(${angle}deg)`;
+        setTimeout(() => { chimeEl.style.transform = `rotate(${-angle * 0.45}deg)`; }, 320);
+        setTimeout(() => { chimeEl.style.transform = 'rotate(0deg)'; }, 720);
+      }
+
+      chimeEl.addEventListener('pointerdown', ringChime);
+      const btnAutoBreeze = document.getElementById('btn-auto-breeze');
+      btnAutoBreeze.addEventListener('click', () => {
+        if (breezeInterval) {
+          clearInterval(breezeInterval);
+          breezeInterval = null;
+          btnAutoBreeze.textContent = '微风：关';
+        } else {
+          ringChime();
+          breezeInterval = setInterval(ringChime, 2600);
+          btnAutoBreeze.textContent = '微风：开';
+        }
+      });
+
+      // 3B. Singing Bowl
+      const btnBowl = document.getElementById('btn-singing-bowl');
+      const bowlAura = document.getElementById('bowl-aura');
+      btnBowl.addEventListener('pointerdown', () => {
+        const ctx = ensureAudio();
+        const now = ctx.currentTime;
+        const base = 216; // warm 432 Hz sub-octave
+        [1, 2, 2.756, 4.02].forEach((mult, idx) => {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(base * mult, now);
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.001, now);
+          g.gain.linearRampToValueAtTime(idx === 0 ? 0.26 : idx === 1 ? 0.14 : 0.05, now + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0006, now + (idx === 0 ? 4.2 : 2.8));
+          osc.connect(g).connect(masterOut);
+          g.connect(echoSend);
+          osc.start(now);
+          osc.stop(now + 4.4);
+        });
+
+        bowlAura.animate([
+          { opacity: 0.75, transform: 'scale(1)' },
+          { opacity: 0, transform: 'scale(1.55)' }
+        ], { duration: 1500, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+      });
+
+      // 3C. Cyber Wooden Fish
+      let meritCount = 0;
+      let meritWord = '心静 +1';
+      const meritEl = document.getElementById('merit-count');
+      const fishStage = document.getElementById('fish-stage');
+
+      document.getElementById('btn-wooden-fish').addEventListener('pointerdown', () => {
+        const ctx = ensureAudio();
+        const now = ctx.currentTime;
+        // Hollow wooden knock
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(280, now + 0.065);
+        g.gain.setValueAtTime(0.45, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.connect(g).connect(masterOut);
+        osc.start(now);
+        osc.stop(now + 0.12);
+
+        meritCount += 1;
+        meritEl.textContent = meritCount;
+
+        const span = document.createElement('span');
+        span.className = 'float-word font-serif-cn text-xs text-[var(--foreground)]';
+        span.textContent = meritWord;
+        fishStage.appendChild(span);
+        setTimeout(() => span.remove(), 920);
+      });
+
+      document.querySelectorAll('.word-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          meritWord = btn.dataset.word;
+          document.querySelectorAll('.word-btn').forEach((b) => {
+            const active = b.dataset.word === meritWord;
+            b.className = active
+              ? 'word-btn px-2.5 py-1 rounded-full text-xs bg-[var(--background)] border border-[var(--foreground)] text-[var(--foreground)]'
+              : 'word-btn px-2.5 py-1 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)]';
+          });
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

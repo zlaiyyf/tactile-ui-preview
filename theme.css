@@ -1,0 +1,73 @@
+:root {
+  --background: #f5f3ee;
+  --content: #f5f3ee;
+  --card: #fcfbf8;
+  --sidebar: #efece5;
+  --border: #ddd8ce;
+  --card-border: #e4dfd6;
+  --foreground: #1e1d1a;
+  --muted-foreground: #6e6a62;
+  --placeholder: #9c978d;
+  --primary: #1e1d1a;
+  --primary-foreground: #fcfbf8;
+  --accent: #d96b43;
+  --success: #2f855a;
+}
+
+html.dark {
+  --background: #141517;
+  --content: #141517;
+  --card: #1c1e22;
+  --sidebar: #17191c;
+  --border: #2e3238;
+  --card-border: #272a30;
+  --foreground: #eceae4;
+  --muted-foreground: #96928a;
+  --placeholder: #68655e;
+  --primary: #eceae4;
+  --primary-foreground: #141517;
+  --accent: #e07a52;
+  --success: #48bb78;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--background);
+  color: var(--foreground);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: color-mix(in srgb, var(--background) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--card-border);
+  font-size: 12px;
+}
+
+.mobile-topbar a,
+.mobile-topbar button {
+  color: var(--muted-foreground);
+  text-decoration: none;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.mobile-topbar a:hover,
+.mobile-topbar button:hover {
+  color: var(--foreground);
+  border-color: var(--foreground);
+}

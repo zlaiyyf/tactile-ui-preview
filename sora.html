@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>静谧 · SŌRA — 光阴与声景仪</title>
+  <meta name="description" content="一件融合极简工业美学、实时太阳地平线、专注计时与实时合成环境音的交互式桌面仪器。" />
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./tailwindcss.min.js"></script>
+  <script src="./nav.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Helvetica Neue", sans-serif;
+    }
+
+    .font-serif-editorial {
+      font-family: "Songti SC", "STSong", "Noto Serif SC", "Georgia", "Times New Roman", serif;
+    }
+
+    .font-mono-tabular {
+      font-family: "SF Mono", "JetBrains Mono", "Menlo", "Consolas", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle tactile paper/aluminum grain */
+    .surface-grain {
+      position: relative;
+    }
+    .surface-grain::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Tactile hairline range slider */
+    input[type="range"].tactile-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="range"].tactile-slider:focus {
+      outline: none;
+    }
+
+    input[type="range"].tactile-slider::-webkit-slider-runnable-track {
+      height: 2px;
+      border-radius: 999px;
+      background: var(--border);
+    }
+
+    input[type="range"].tactile-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--foreground);
+      border: 2px solid var(--card);
+      margin-top: -6px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+    }
+
+    input[type="range"].tactile-slider:hover::-webkit-slider-thumb,
+    input[type="range"].tactile-slider:active::-webkit-slider-thumb {
+      transform: scale(1.2);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+    }
+
+    input[type="range"].tactile-slider::-moz-range-track {
+      height: 2px;
+      border-radius: 999px;
+      background: var(--border);
+    }
+
+    input[type="range"].tactile-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: var(--foreground);
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Micro interaction transitions */
+    .tactile-btn {
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+    }
+    .tactile-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* Intention input underline reveal */
+    .intention-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      transition: border-color 0.25s ease;
+    }
+    .intention-input:focus {
+      outline: none;
+      border-bottom-color: var(--foreground);
+    }
+
+    /* Dial progress transition */
+    #timer-progress {
+      transition: stroke-dashoffset 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen selection:bg-[var(--primary)] selection:text-[var(--primary-foreground)]">
+  <div class="max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-10 flex flex-col gap-6 sm:gap-8">
+
+    <!-- Minimal Instrument Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div class="flex items-baseline gap-3">
+        <h1 class="text-lg sm:text-xl font-medium tracking-tight text-[var(--foreground)]">
+          静谧 <span class="font-serif-editorial font-normal text-[var(--muted-foreground)] ml-1">SŌRA</span>
+        </h1>
+        <span class="text-xs text-[var(--muted-foreground)] tracking-wider uppercase hidden sm:inline">
+          光阴与声景仪 · No. 01
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button
+          id="btn-sync-time"
+          type="button"
+          class="tactile-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--foreground)] flex items-center gap-1.5"
+          title="同步当前真实时间"
+        >
+          <span id="sync-indicator" class="w-1.5 h-1.5 rounded-full bg-[var(--success)]"></span>
+          <span id="sync-label">实时天光</span>
+        </button>
+
+        <button
+          id="btn-master-audio"
+          type="button"
+          class="tactile-btn px-3.5 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--foreground)] flex items-center gap-2"
+          aria-pressed="false"
+        >
+          <svg id="icon-audio-off" class="w-3.5 h-3.5 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <svg id="icon-audio-on" class="w-3.5 h-3.5 text-[var(--foreground)] hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 5L6 9H2v6h4l5 4V5z"></path>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span id="audio-master-label">开启声景</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Asymmetric Editorial Stage -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+      <!-- Left Column: Solar Horizon & Horology (7 cols) -->
+      <section class="lg:col-span-7 flex flex-col justify-between bg-[var(--card)] border border-[var(--card-border)] rounded-2xl overflow-hidden surface-grain">
+        <!-- Living Atmospheric Horizon Canvas -->
+        <div class="relative w-full h-56 sm:h-72 border-b border-[var(--card-border)] overflow-hidden">
+          <canvas id="horizon-canvas" class="w-full h-full block"></canvas>
+
+          <!-- Top-left subtle solar telemetry -->
+          <div class="absolute top-4 left-5 flex flex-col gap-0.5 pointer-events-none">
+            <span id="solar-phase-cn" class="font-serif-editorial text-sm tracking-widest text-[var(--foreground)]">暮色初合</span>
+            <span id="solar-elevation" class="font-mono-tabular text-xs text-[var(--muted-foreground)]">ALT +12.4° · AZ 248°</span>
+          </div>
+
+          <!-- Top-right subtle date -->
+          <div class="absolute top-4 right-5 text-right pointer-events-none">
+            <span id="date-display" class="text-xs tracking-wide text-[var(--muted-foreground)]">--</span>
+          </div>
+        </div>
+
+        <!-- Horology & Solar Time Scrubber -->
+        <div class="p-5 sm:p-7 flex flex-col gap-6">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div class="flex items-baseline gap-2">
+              <div id="clock-main" class="font-mono-tabular text-5xl sm:text-6xl font-light tracking-[-0.04em] text-[var(--foreground)] leading-none">
+                00:00
+              </div>
+              <div id="clock-seconds" class="font-mono-tabular text-lg sm:text-xl font-light text-[var(--muted-foreground)] leading-none">
+                00
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button data-hour="6.2" class="preset-hour tactile-btn px-2.5 py-1 rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--background)]">破晓</button>
+              <button data-hour="12.5" class="preset-hour tactile-btn px-2.5 py-1 rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--background)]">正午</button>
+              <button data-hour="17.8" class="preset-hour tactile-btn px-2.5 py-1 rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--background)]">暮色</button>
+              <button data-hour="22.5" class="preset-hour tactile-btn px-2.5 py-1 rounded-full text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--background)]">子夜</button>
+            </div>
+          </div>
+
+          <!-- Interactive Solar Scrubber -->
+          <div class="flex flex-col gap-2">
+            <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+              <span>拨动天光</span>
+              <span id="scrubber-readout" class="font-mono-tabular">同步本地时刻</span>
+            </div>
+            <input
+              id="solar-scrubber"
+              type="range"
+              min="0"
+              max="1439"
+              step="1"
+              value="720"
+              class="tactile-slider w-full"
+              aria-label="调节天光时刻"
+            />
+            <div class="flex justify-between font-mono-tabular text-xs text-[var(--muted-foreground)] opacity-70">
+              <span>00:00</span>
+              <span>06:00</span>
+              <span>12:00</span>
+              <span>18:00</span>
+              <span>24:00</span>
+            </div>
+          </div>
+
+          <!-- Quiet Focus Intention -->
+          <div class="pt-3 border-t border-[var(--card-border)] flex flex-col gap-1.5">
+            <label for="focus-intention" class="text-xs text-[var(--muted-foreground)] tracking-wide">此刻念头</label>
+            <input
+              id="focus-intention"
+              type="text"
+              maxlength="60"
+              placeholder="写下一件此刻只想专注完成的事…"
+              class="intention-input w-full py-1.5 text-sm text-[var(--foreground)] placeholder:text-[var(--placeholder)]"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Precision Focus Dial & Soundscape Mixer (5 cols) -->
+      <section class="lg:col-span-5 flex flex-col gap-6">
+
+        <!-- Precision Chronometer / Focus Dial -->
+        <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 sm:p-6 surface-grain flex flex-col items-center gap-5">
+          <div class="w-full flex items-center justify-between">
+            <span class="text-xs tracking-wider text-[var(--muted-foreground)]">专注节拍 · FOCUS</span>
+            <div class="flex items-center gap-1">
+              <button data-mins="15" class="preset-min tactile-btn px-2 py-0.5 rounded text-xs font-mono-tabular text-[var(--muted-foreground)] hover:text-[var(--foreground)]">15m</button>
+              <button data-mins="25" class="preset-min tactile-btn px-2 py-0.5 rounded text-xs font-mono-tabular bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)]">25m</button>
+              <button data-mins="45" class="preset-min tactile-btn px-2 py-0.5 rounded text-xs font-mono-tabular text-[var(--muted-foreground)] hover:text-[var(--foreground)]">45m</button>
+            </div>
+          </div>
+
+          <!-- SVG Mechanical Dial -->
+          <div class="relative w-44 h-44 flex items-center justify-center select-none">
+            <svg viewBox="0 0 200 200" class="w-full h-full -rotate-90">
+              <!-- Subtle outer tick ring generated by JS -->
+              <g id="dial-ticks" stroke="var(--border)" stroke-width="1"></g>
+              <!-- Track -->
+              <circle cx="100" cy="100" r="76" fill="none" stroke="var(--border)" stroke-width="2" opacity="0.45"></circle>
+              <!-- Progress Arc -->
+              <circle
+                id="timer-progress"
+                cx="100"
+                cy="100"
+                r="76"
+                fill="none"
+                stroke="var(--foreground)"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-dasharray="477.52"
+                stroke-dashoffset="0"
+              ></circle>
+            </svg>
+
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span id="timer-readout" class="font-mono-tabular text-3xl font-light tracking-[-0.03em] text-[var(--foreground)]">25:00</span>
+              <span id="timer-status" class="text-xs text-[var(--muted-foreground)] mt-1">静候开始</span>
+            </div>
+          </div>
+
+          <div class="w-full flex items-center justify-center gap-3">
+            <button
+              id="btn-timer-toggle"
+              type="button"
+              class="tactile-btn flex-1 py-2 px-4 rounded-full text-xs font-medium bg-[var(--foreground)] text-[var(--background)] hover:opacity-90"
+            >
+              开始专注
+            </button>
+            <button
+              id="btn-timer-reset"
+              type="button"
+              class="tactile-btn py-2 px-4 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:border-[var(--foreground)]"
+            >
+              复位
+            </button>
+          </div>
+        </div>
+
+        <!-- Procedural Acoustic Soundscape Mixer -->
+        <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 sm:p-6 surface-grain flex-1 flex flex-col justify-between gap-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs tracking-wider text-[var(--muted-foreground)]">声景调音 · ACOUSTICS</span>
+            <span id="audio-engine-state" class="font-mono-tabular text-xs text-[var(--muted-foreground)]">待机</span>
+          </div>
+
+          <div class="flex flex-col gap-4">
+            <!-- Rain -->
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-[var(--foreground)]">细雨 <span class="text-[var(--muted-foreground)] ml-1">Rain</span></span>
+                <span id="val-rain" class="font-mono-tabular text-[var(--muted-foreground)]">42%</span>
+              </div>
+              <input id="mix-rain" type="range" min="0" max="100" value="42" class="tactile-slider w-full" aria-label="细雨音量" />
+            </div>
+
+            <!-- Wind -->
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-[var(--foreground)]">晚风 <span class="text-[var(--muted-foreground)] ml-1">Breeze</span></span>
+                <span id="val-wind" class="font-mono-tabular text-[var(--muted-foreground)]">24%</span>
+              </div>
+              <input id="mix-wind" type="range" min="0" max="100" value="24" class="tactile-slider w-full" aria-label="晚风音量" />
+            </div>
+
+            <!-- Singing Bowl -->
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-[var(--foreground)]">颂钵 <span class="text-[var(--muted-foreground)] ml-1">Harmonic</span></span>
+                <span id="val-bowl" class="font-mono-tabular text-[var(--muted-foreground)]">18%</span>
+              </div>
+              <input id="mix-bowl" type="range" min="0" max="100" value="18" class="tactile-slider w-full" aria-label="颂钵音量" />
+            </div>
+
+            <!-- Hearth -->
+            <div class="flex flex-col gap-1.5">
+              <div class="flex items-center justify-between text-xs">
+                <span class="text-[var(--foreground)]">炉火 <span class="text-[var(--muted-foreground)] ml-1">Hearth</span></span>
+                <span id="val-hearth" class="font-mono-tabular text-[var(--muted-foreground)]">0%</span>
+              </div>
+              <input id="mix-hearth" type="range" min="0" max="100" value="0" class="tactile-slider w-full" aria-label="炉火音量" />
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Minimal Footer Note -->
+    <footer class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)] pt-1 opacity-80">
+      <span>少即是多 · 每一处光影与声波均实时演算</span>
+      <span class="font-mono-tabular">Web Audio · High-DPI Canvas</span>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      // =========================================================
+      // 1. State & Elements
+      // =========================================================
+      const state = {
+        useLiveTime: true,
+        manualMinutes: 17 * 60 + 48, // default preview when scrubbed
+        timerDurationSec: 25 * 60,
+        timerRemainingSec: 25 * 60,
+        timerRunning: false,
+        timerInterval: null,
+        audioEnabled: false,
+        mix: { rain: 0.42, wind: 0.24, bowl: 0.18, hearth: 0.0 },
+        wavePhase: 0,
+      };
+
+      const el = {
+        canvas: document.getElementById('horizon-canvas'),
+        clockMain: document.getElementById('clock-main'),
+        clockSeconds: document.getElementById('clock-seconds'),
+        dateDisplay: document.getElementById('date-display'),
+        solarPhaseCn: document.getElementById('solar-phase-cn'),
+        solarElevation: document.getElementById('solar-elevation'),
+        scrubber: document.getElementById('solar-scrubber'),
+        scrubberReadout: document.getElementById('scrubber-readout'),
+        btnSyncTime: document.getElementById('btn-sync-time'),
+        syncIndicator: document.getElementById('sync-indicator'),
+        syncLabel: document.getElementById('sync-label'),
+        focusIntention: document.getElementById('focus-intention'),
+        dialTicks: document.getElementById('dial-ticks'),
+        timerProgress: document.getElementById('timer-progress'),
+        timerReadout: document.getElementById('timer-readout'),
+        timerStatus: document.getElementById('timer-status'),
+        btnTimerToggle: document.getElementById('btn-timer-toggle'),
+        btnTimerReset: document.getElementById('btn-timer-reset'),
+        btnMasterAudio: document.getElementById('btn-master-audio'),
+        iconAudioOff: document.getElementById('icon-audio-off'),
+        iconAudioOn: document.getElementById('icon-audio-on'),
+        audioMasterLabel: document.getElementById('audio-master-label'),
+        audioEngineState: document.getElementById('audio-engine-state'),
+      };
+
+      // =========================================================
+      // 2. Build Precision SVG Dial Ticks (60 fine graduations)
+      // =========================================================
+      (function buildDialTicks() {
+        const ns = 'http://www.w3.org/2000/svg';
+        for (let i = 0; i < 60; i++) {
+          const angle = (i / 60) * Math.PI * 2;
+          const isMajor = i % 5 === 0;
+          const r1 = isMajor ? 85 : 88;
+          const r2 = 93;
+          const line = document.createElementNS(ns, 'line');
+          line.setAttribute('x1', (100 + Math.cos(angle) * r1).toFixed(2));
+          line.setAttribute('y1', (100 + Math.sin(angle) * r1).toFixed(2));
+          line.setAttribute('x2', (100 + Math.cos(angle) * r2).toFixed(2));
+          line.setAttribute('y2', (100 + Math.sin(angle) * r2).toFixed(2));
+          line.setAttribute('stroke-width', isMajor ? '1.4' : '0.8');
+          line.setAttribute('opacity', isMajor ? '0.75' : '0.35');
+          el.dialTicks.appendChild(line);
+        }
+      })();
+
+      // =========================================================
+      // 3. Persist Focus Intention
+      // =========================================================
+      try {
+        const saved = localStorage.getItem('sora_intention');
+        if (saved) el.focusIntention.value = saved;
+        el.focusIntention.addEventListener('input', (e) => {
+          localStorage.setItem('sora_intention', e.target.value);
+        });
+      } catch (_) {}
+
+      // =========================================================
+      // 4. Procedural Web Audio Ambient Engine (Zero external files)
+      // =========================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let channelGains = {};
+
+      function createNoiseBuffer(ctx, type) {
+        const length = ctx.sampleRate * 3;
+        const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        let lastOut = 0;
+        let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+
+        for (let i = 0; i < length; i++) {
+          const white = Math.random() * 2 - 1;
+          if (type === 'pink') {
+            b0 = 0.99886 * b0 + white * 0.0555179;
+            b1 = 0.99332 * b1 + white * 0.0750759;
+            b2 = 0.96900 * b2 + white * 0.1538520;
+            b3 = 0.86650 * b3 + white * 0.3104856;
+            b4 = 0.55000 * b4 + white * 0.5329522;
+            b5 = -0.7616 * b5 - white * 0.0168980;
+            data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+            b6 = white * 0.115926;
+          } else {
+            // warm brown noise
+            lastOut = (lastOut + 0.02 * white) / 1.02;
+            data[i] = lastOut * 2.4;
+          }
+        }
+        return buffer;
+      }
+
+      function initAudioEngine() {
+        if (audioCtx) return;
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.0001;
+        masterGain.connect(audioCtx.destination);
+
+        const pinkBuf = createNoiseBuffer(audioCtx, 'pink');
+        const brownBuf = createNoiseBuffer(audioCtx, 'brown');
+
+        // 1) Rain: gentle high-shelf & bandpass pink noise
+        const rainSrc = audioCtx.createBufferSource();
+        rainSrc.buffer = pinkBuf;
+        rainSrc.loop = true;
+        const rainFilter = audioCtx.createBiquadFilter();
+        rainFilter.type = 'bandpass';
+        rainFilter.frequency.value = 1400;
+        rainFilter.Q.value = 0.55;
+        const rainGain = audioCtx.createGain();
+        rainGain.gain.value = state.mix.rain * 0.45;
+        rainSrc.connect(rainFilter).connect(rainGain).connect(masterGain);
+        rainSrc.start();
+
+        // 2) Wind: slowly breathing low bandpass brown noise
+        const windSrc = audioCtx.createBufferSource();
+        windSrc.buffer = brownBuf;
+        windSrc.loop = true;
+        const windFilter = audioCtx.createBiquadFilter();
+        windFilter.type = 'bandpass';
+        windFilter.frequency.value = 340;
+        windFilter.Q.value = 1.6;
+        const windLfo = audioCtx.createOscillator();
+        windLfo.frequency.value = 0.09;
+        const windLfoGain = audioCtx.createGain();
+        windLfoGain.gain.value = 130;
+        windLfo.connect(windLfoGain).connect(windFilter.frequency);
+        windLfo.start();
+        const windGain = audioCtx.createGain();
+        windGain.gain.value = state.mix.wind * 0.4;
+        windSrc.connect(windFilter).connect(windGain).connect(masterGain);
+        windSrc.start();
+
+        // 3) Singing Bowl: serene harmonic drone (216 Hz + 432 Hz + 648 Hz)
+        const bowlGain = audioCtx.createGain();
+        bowlGain.gain.value = state.mix.bowl * 0.08;
+        [216, 432.6, 648].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          const partialGain = audioCtx.createGain();
+          partialGain.gain.value = idx === 0 ? 0.65 : idx === 1 ? 0.25 : 0.1;
+          osc.connect(partialGain).connect(bowlGain);
+          osc.start();
+        });
+        bowlGain.connect(masterGain);
+
+        // 4) Hearth: warm deep brown noise rumble
+        const hearthSrc = audioCtx.createBufferSource();
+        hearthSrc.buffer = brownBuf;
+        hearthSrc.loop = true;
+        const hearthFilter = audioCtx.createBiquadFilter();
+        hearthFilter.type = 'lowpass';
+        hearthFilter.frequency.value = 220;
+        const hearthGain = audioCtx.createGain();
+        hearthGain.gain.value = state.mix.hearth * 0.55;
+        hearthSrc.connect(hearthFilter).connect(hearthGain).connect(masterGain);
+        hearthSrc.start();
+
+        channelGains = {
+          rain: { node: rainGain, scale: 0.45 },
+          wind: { node: windGain, scale: 0.4 },
+          bowl: { node: bowlGain, scale: 0.08 },
+          hearth: { node: hearthGain, scale: 0.55 },
+        };
+      }
+
+      function playChime() {
+        if (!state.audioEnabled) return;
+        initAudioEngine();
+        const now = audioCtx.currentTime;
+        [528, 792].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.exponentialRampToValueAtTime(idx === 0 ? 0.12 : 0.05, now + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+          osc.connect(g).connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 2.9);
+        });
+      }
+
+      function setAudioEnabled(enable) {
+        state.audioEnabled = enable;
+        if (enable) {
+          initAudioEngine();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+          masterGain.gain.setTargetAtTime(1.0, audioCtx.currentTime, 0.25);
+        } else if (audioCtx && masterGain) {
+          masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+          masterGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.18);
+        }
+
+        el.btnMasterAudio.setAttribute('aria-pressed', String(enable));
+        el.iconAudioOff.classList.toggle('hidden', enable);
+        el.iconAudioOn.classList.toggle('hidden', !enable);
+        el.audioMasterLabel.textContent = enable ? '声景运行中' : '开启声景';
+        el.audioEngineState.textContent = enable ? '48 kHz · 实时合成' : '待机';
+      }
+
+      el.btnMasterAudio.addEventListener('click', () => setAudioEnabled(!state.audioEnabled));
+
+      ['rain', 'wind', 'bowl', 'hearth'].forEach((key) => {
+        const input = document.getElementById(`mix-${key}`);
+        const readout = document.getElementById(`val-${key}`);
+        input.addEventListener('input', (e) => {
+          const val = Number(e.target.value);
+          state.mix[key] = val / 100;
+          readout.textContent = `${val}%`;
+          if (audioCtx && channelGains[key]) {
+            const { node, scale } = channelGains[key];
+            node.gain.setTargetAtTime(state.mix[key] * scale, audioCtx.currentTime, 0.08);
+          }
+          if (!state.audioEnabled && val > 0) {
+            setAudioEnabled(true);
+          }
+        });
+      });
+
+      // =========================================================
+      // 5. Focus Timer Logic
+      // =========================================================
+      const CIRCUMFERENCE = 2 * Math.PI * 76;
+      el.timerProgress.style.strokeDasharray = CIRCUMFERENCE.toFixed(2);
+
+      function renderTimer() {
+        const m = Math.floor(state.timerRemainingSec / 60);
+        const s = state.timerRemainingSec % 60;
+        el.timerReadout.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        const progress = state.timerRemainingSec / state.timerDurationSec;
+        el.timerProgress.style.strokeDashoffset = (CIRCUMFERENCE * (1 - progress)).toFixed(2);
+      }
+
+      function setTimerMinutes(mins) {
+        stopTimer();
+        state.timerDurationSec = mins * 60;
+        state.timerRemainingSec = mins * 60;
+        el.timerStatus.textContent = '静候开始';
+        el.btnTimerToggle.textContent = '开始专注';
+        renderTimer();
+
+        document.querySelectorAll('.preset-min').forEach((btn) => {
+          const active = Number(btn.dataset.mins) === mins;
+          btn.classList.toggle('bg-[var(--background)]', active);
+          btn.classList.toggle('text-[var(--foreground)]', active);
+          btn.classList.toggle('border', active);
+          btn.classList.toggle('border-[var(--border)]', active);
+          btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+        });
+      }
+
+      function stopTimer() {
+        if (state.timerInterval) {
+          clearInterval(state.timerInterval);
+          state.timerInterval = null;
+        }
+        state.timerRunning = false;
+      }
+
+      el.btnTimerToggle.addEventListener('click', () => {
+        if (state.timerRunning) {
+          stopTimer();
+          el.timerStatus.textContent = '已暂停';
+          el.btnTimerToggle.textContent = '继续专注';
+        } else {
+          if (state.timerRemainingSec <= 0) {
+            state.timerRemainingSec = state.timerDurationSec;
+          }
+          state.timerRunning = true;
+          el.timerStatus.textContent = '心流进行中';
+          el.btnTimerToggle.textContent = '暂停';
+          state.timerInterval = setInterval(() => {
+            state.timerRemainingSec = Math.max(0, state.timerRemainingSec - 1);
+            renderTimer();
+            if (state.timerRemainingSec === 0) {
+              stopTimer();
+              el.timerStatus.textContent = '一段专注已完成';
+              el.btnTimerToggle.textContent = '再次开始';
+              playChime();
+            }
+          }, 1000);
+        }
+      });
+
+      el.btnTimerReset.addEventListener('click', () => {
+        stopTimer();
+        state.timerRemainingSec = state.timerDurationSec;
+        el.timerStatus.textContent = '静候开始';
+        el.btnTimerToggle.textContent = '开始专注';
+        renderTimer();
+      });
+
+      document.querySelectorAll('.preset-min').forEach((btn) => {
+        btn.addEventListener('click', () => setTimerMinutes(Number(btn.dataset.mins)));
+      });
+
+      renderTimer();
+
+      // =========================================================
+      // 6. Time & Solar Scrubber Controls
+      // =========================================================
+      function getEffectiveMinutes() {
+        if (state.useLiveTime) {
+          const now = new Date();
+          return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+        }
+        return state.manualMinutes;
+      }
+
+      function updateSyncUI() {
+        el.syncLabel.textContent = state.useLiveTime ? '实时天光' : '恢复实时';
+        el.syncIndicator.style.opacity = state.useLiveTime ? '1' : '0.35';
+        el.scrubberReadout.textContent = state.useLiveTime ? '同步本地时刻' : '手动预览天光';
+      }
+
+      el.scrubber.addEventListener('input', (e) => {
+        state.useLiveTime = false;
+        state.manualMinutes = Number(e.target.value);
+        updateSyncUI();
+        updateClockDisplay();
+      });
+
+      el.btnSyncTime.addEventListener('click', () => {
+        state.useLiveTime = true;
+        updateSyncUI();
+        updateClockDisplay();
+      });
+
+      document.querySelectorAll('.preset-hour').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.useLiveTime = false;
+          state.manualMinutes = Math.round(Number(btn.dataset.hour) * 60);
+          el.scrubber.value = state.manualMinutes;
+          updateSyncUI();
+          updateClockDisplay();
+        });
+      });
+
+      function getSolarPhaseText(hourFloat) {
+        if (hourFloat < 5) return '夜深人静';
+        if (hourFloat < 7.2) return '破晓微光';
+        if (hourFloat < 11) return '晨光清朗';
+        if (hourFloat < 14) return '正午明澈';
+        if (hourFloat < 17) return '午后温煦';
+        if (hourFloat < 19.2) return '暮色初合';
+        if (hourFloat < 21.5) return '华灯初上';
+        return '子夜沉静';
+      }
+
+      function updateClockDisplay() {
+        const now = new Date();
+        const mins = getEffectiveMinutes();
+        const h = Math.floor(mins / 60) % 24;
+        const m = Math.floor(mins % 60);
+        const s = state.useLiveTime ? now.getSeconds() : 0;
+
+        el.clockMain.textContent = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        el.clockSeconds.textContent = String(s).padStart(2, '0');
+
+        if (state.useLiveTime) {
+          el.scrubber.value = Math.floor(mins);
+        }
+
+        const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+        el.dateDisplay.textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 · ${weekdays[now.getDay()]}`;
+
+        const hourFloat = mins / 60;
+        el.solarPhaseCn.textContent = getSolarPhaseText(hourFloat);
+
+        // Approximate solar elevation angle (-60 to +68 deg)
+        const rad = ((hourFloat - 6) / 12) * Math.PI;
+        const elev = Math.sin(rad) * 64;
+        const az = ((hourFloat / 24) * 360) % 360;
+        const sign = elev >= 0 ? '+' : '';
+        el.solarElevation.textContent = `ALT ${sign}${elev.toFixed(1)}° · AZ ${az.toFixed(0)}°`;
+      }
+
+      // =========================================================
+      // 7. Living Atmospheric Horizon Canvas (Theme-aware)
+      // =========================================================
+      const ctx = el.canvas.getContext('2d');
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resizeCanvas() {
+        const rect = el.canvas.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        el.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        el.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      }
+
+      function isLightTheme() {
+        if (document.documentElement.classList.contains('light')) return true;
+        if (document.documentElement.classList.contains('dark')) return false;
+        const bg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+        // fallback heuristic if host uses light background
+        if (bg.startsWith('#')) {
+          const hex = bg.replace('#', '');
+          const r = parseInt(hex.substring(0, 2), 16);
+          const g = parseInt(hex.substring(2, 4), 16);
+          const b = parseInt(hex.substring(4, 6), 16);
+          return (r * 0.299 + g * 0.587 + b * 0.114) > 140;
+        }
+        return false;
+      }
+
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function lerpRGB(c1, c2, t) {
+        return [
+          Math.round(lerp(c1[0], c2[0], t)),
+          Math.round(lerp(c1[1], c2[1], t)),
+          Math.round(lerp(c1[2], c2[2], t)),
+        ];
+      }
+
+      function getAtmospherePalette(hour, light) {
+        // Curated natural sky stops (no neon purple, pure painterly atmospheric tones)
+        const stops = light
+          ? [
+              { h: 0,  top: [224, 229, 236], bot: [238, 240, 244], orb: [120, 134, 152], glow: [155, 168, 184] },
+              { h: 6,  top: [236, 224, 214], bot: [248, 236, 220], orb: [217, 132, 82],  glow: [238, 178, 128] },
+              { h: 12, top: [226, 236, 244], bot: [244, 246, 248], orb: [212, 164, 96],  glow: [236, 206, 156] },
+              { h: 18, top: [232, 218, 206], bot: [246, 228, 208], orb: [208, 114, 72],  glow: [236, 162, 116] },
+              { h: 24, top: [224, 229, 236], bot: [238, 240, 244], orb: [120, 134, 152], glow: [155, 168, 184] },
+            ]
+          : [
+              { h: 0,  top: [16, 20, 26],    bot: [24, 29, 36],    orb: [206, 214, 224], glow: [130, 146, 168] },
+              { h: 6,  top: [30, 28, 32],    bot: [68, 48, 38],    orb: [235, 164, 108], glow: [224, 136, 82] },
+              { h: 12, top: [24, 34, 44],    bot: [42, 54, 66],    orb: [238, 210, 154], glow: [216, 182, 124] },
+              { h: 18, top: [28, 25, 28],    bot: [76, 46, 36],    orb: [232, 134, 84],  glow: [214, 108, 68] },
+              { h: 24, top: [16, 20, 26],    bot: [24, 29, 36],    orb: [206, 214, 224], glow: [130, 146, 168] },
+            ];
+
+        for (let i = 0; i < stops.length - 1; i++) {
+          if (hour >= stops[i].h && hour <= stops[i + 1].h) {
+            const t = (hour - stops[i].h) / (stops[i + 1].h - stops[i].h);
+            return {
+              top: lerpRGB(stops[i].top, stops[i + 1].top, t),
+              bot: lerpRGB(stops[i].bot, stops[i + 1].bot, t),
+              orb: lerpRGB(stops[i].orb, stops[i + 1].orb, t),
+              glow: lerpRGB(stops[i].glow, stops[i + 1].glow, t),
+            };
+          }
+        }
+        return stops[0];
+      }
+
+      function drawHorizon() {
+        const w = el.canvas.width / dpr;
+        const h = el.canvas.height / dpr;
+        if (w <= 0 || h <= 0) return;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const light = isLightTheme();
+        const mins = getEffectiveMinutes();
+        const hour = mins / 60;
+        const pal = getAtmospherePalette(hour, light);
+
+        // 1. Soft atmospheric sky gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+        skyGrad.addColorStop(0, `rgb(${pal.top.join(',')})`);
+        skyGrad.addColorStop(1, `rgb(${pal.bot.join(',')})`);
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        const horizonY = h * 0.76;
+        const arcCenterX = w * 0.5;
+        const arcRadiusX = Math.min(w * 0.39, 250);
+        const arcRadiusY = h * 0.54;
+
+        // 2. Solar / Lunar orbital guide arc (hairline dashed)
+        ctx.beginPath();
+        ctx.ellipse(arcCenterX, horizonY, arcRadiusX, arcRadiusY, 0, Math.PI, 0, false);
+        ctx.strokeStyle = light ? 'rgba(30, 34, 40, 0.14)' : 'rgba(255, 255, 255, 0.13)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([2, 5]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 3. Celestial body position (daytime 6-18 uses sun arc, night 18-6 uses moon arc)
+        const isDay = hour >= 6 && hour <= 18;
+        const progress = isDay
+          ? (hour - 6) / 12
+          : ((hour >= 18 ? hour - 18 : hour + 6) / 12);
+        const theta = Math.PI * (1 - progress);
+        const orbX = arcCenterX + Math.cos(theta) * arcRadiusX;
+        const orbY = horizonY - Math.sin(theta) * arcRadiusY;
+
+        // Soft diffused atmospheric halo
+        const haloRadius = Math.min(w, h) * 0.42;
+        const halo = ctx.createRadialGradient(orbX, orbY, 2, orbX, orbY, haloRadius);
+        halo.addColorStop(0, `rgba(${pal.glow.join(',')}, ${light ? 0.38 : 0.32})`);
+        halo.addColorStop(0.45, `rgba(${pal.glow.join(',')}, ${light ? 0.12 : 0.1})`);
+        halo.addColorStop(1, `rgba(${pal.glow.join(',')}, 0)`);
+        ctx.fillStyle = halo;
+        ctx.fillRect(0, 0, w, horizonY + 12);
+
+        // Celestial orb
+        ctx.beginPath();
+        ctx.arc(orbX, orbY, isDay ? 11 : 9, 0, Math.PI * 2);
+        ctx.fillStyle = `rgb(${pal.orb.join(',')})`;
+        ctx.fill();
+
+        // Subtle crescent cutout at night
+        if (!isDay) {
+          ctx.beginPath();
+          ctx.arc(orbX + 4.2, orbY - 2.2, 8.2, 0, Math.PI * 2);
+          ctx.fillStyle = `rgb(${pal.top.join(',')})`;
+          ctx.fill();
+        }
+
+        // 4. Minimalist Horizon Line & Meridian Ticks
+        ctx.beginPath();
+        ctx.moveTo(w * 0.08, horizonY);
+        ctx.lineTo(w * 0.92, horizonY);
+        ctx.strokeStyle = light ? 'rgba(30, 34, 40, 0.22)' : 'rgba(255, 255, 255, 0.2)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Fine horizon graduations
+        const tickCount = 24;
+        for (let i = 0; i <= tickCount; i++) {
+          const tx = lerp(w * 0.08, w * 0.92, i / tickCount);
+          const isMajor = i % 6 === 0;
+          ctx.beginPath();
+          ctx.moveTo(tx, horizonY);
+          ctx.lineTo(tx, horizonY + (isMajor ? 6 : 3));
+          ctx.strokeStyle = light
+            ? `rgba(30, 34, 40, ${isMajor ? 0.3 : 0.14})`
+            : `rgba(255, 255, 255, ${isMajor ? 0.28 : 0.12})`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        // 5. Subtle Acoustic Reflection Ripples below horizon
+        const totalEnergy = state.audioEnabled
+          ? (state.mix.rain + state.mix.wind + state.mix.bowl + state.mix.hearth) / 4
+          : 0.04;
+        state.wavePhase += 0.018 + totalEnergy * 0.03;
+
+        for (let layer = 0; layer < 2; layer++) {
+          ctx.beginPath();
+          const baseY = horizonY + 18 + layer * 12;
+          const amp = (state.audioEnabled ? 3.8 * totalEnergy + 1.2 : 0.9) * (layer === 0 ? 1 : 0.65);
+          for (let x = w * 0.12; x <= w * 0.88; x += 4) {
+            const norm = (x - w * 0.12) / (w * 0.76);
+            const envelope = Math.sin(norm * Math.PI);
+            const y = baseY + Math.sin(norm * 10 + state.wavePhase * (layer === 0 ? 1 : -0.7) + layer) * amp * envelope;
+            if (x === w * 0.12) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = light
+            ? `rgba(${pal.orb.join(',')}, ${layer === 0 ? 0.28 : 0.14})`
+            : `rgba(${pal.orb.join(',')}, ${layer === 0 ? 0.3 : 0.14})`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      // Animation & Live Clock Loop
+      function tick() {
+        drawHorizon();
+        requestAnimationFrame(tick);
+      }
+
+      resizeCanvas();
+      updateSyncUI();
+      updateClockDisplay();
+      setInterval(updateClockDisplay, 1000);
+      requestAnimationFrame(tick);
+
+      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('themechange', drawHorizon);
+    })();
+  </script>
+</body>
+</html>

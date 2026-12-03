@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>手感实验室 · TACTILE LAB</title>
+  <meta name="description" content="三款声控与手感向的电子盘串解压小工具原型：机械键盘试轴器、复古实体开关面板、电子枯山水沙盘。" />
+  <link rel="stylesheet" href="./theme.css" />
+  <script src="./tailwindcss.min.js"></script>
+  <script src="./nav.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+    }
+
+    .font-mono-tabular {
+      font-family: "SF Mono", "JetBrains Mono", "Menlo", "Consolas", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .font-serif-cn {
+      font-family: "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+    }
+
+    /* Subtle tactile surface grain */
+    .surface-grain {
+      position: relative;
+    }
+    .surface-grain::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: inherit;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+
+    /* Physical keycap styling */
+    .keycap {
+      position: relative;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      border-radius: 12px;
+      transition: transform 0.055s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.055s ease;
+      cursor: pointer;
+    }
+    .keycap-inner {
+      border-radius: 9px;
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 10px;
+      pointer-events: none;
+    }
+    .keycap.pressed {
+      transform: translateY(5px);
+    }
+
+    /* Retro metal toggle switch */
+    .toggle-housing {
+      width: 44px;
+      height: 76px;
+      border-radius: 22px;
+      position: relative;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.28), 0 1px 0 rgba(255,255,255,0.08);
+      transition: background-color 0.2s ease;
+    }
+    .toggle-lever {
+      width: 32px;
+      height: 36px;
+      border-radius: 16px;
+      position: absolute;
+      left: 6px;
+      top: 34px;
+      background: linear-gradient(180deg, #e5e7eb 0%, #9ca3af 55%, #6b7280 100%);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.32), inset 0 1px 1px rgba(255,255,255,0.8);
+      transition: top 0.14s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .toggle-housing[data-on="true"] .toggle-lever {
+      top: 6px;
+    }
+
+    /* Bubble wrap cell */
+    .bubble-cell {
+      width: 42px;
+      height: 42px;
+      border-radius: 999px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      background: radial-gradient(circle at 34% 30%, rgba(255,255,255,0.65) 0%, rgba(255,255,255,0.16) 45%, rgba(0,0,0,0.08) 100%);
+      box-shadow: inset 0 -3px 6px rgba(0,0,0,0.16), 0 2px 5px rgba(0,0,0,0.12);
+      border: 1px solid var(--border);
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, box-shadow 0.15s ease;
+    }
+    .bubble-cell:active:not(.popped) {
+      transform: scale(0.86);
+    }
+    .bubble-cell.popped {
+      transform: scale(0.92);
+      opacity: 0.32;
+      background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0.04) 0%, rgba(0,0,0,0.12) 100%);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.18);
+      cursor: default;
+    }
+
+    /* Heavy shutter button */
+    .shutter-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 999px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 6px 0 rgba(0,0,0,0.28), 0 10px 18px rgba(0,0,0,0.2), inset 0 2px 3px rgba(255,255,255,0.35);
+      transition: transform 0.07s ease, box-shadow 0.07s ease;
+    }
+    .shutter-btn:active, .shutter-btn.pressed {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 rgba(0,0,0,0.28), 0 3px 6px rgba(0,0,0,0.18), inset 0 2px 4px rgba(0,0,0,0.25);
+    }
+
+    /* Rotary knob */
+    .rotary-knob {
+      width: 112px;
+      height: 112px;
+      border-radius: 999px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      background: radial-gradient(circle at 35% 30%, rgba(255,255,255,0.16), rgba(0,0,0,0.18));
+      box-shadow: 0 8px 20px rgba(0,0,0,0.22), inset 0 1px 2px rgba(255,255,255,0.25);
+      border: 1px solid var(--border);
+    }
+    .rotary-knob:active {
+      cursor: grabbing;
+    }
+
+    /* Pull chain cord */
+    .pull-cord-wrap {
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .pull-cord-wrap.pulled {
+      transform: translateY(18px);
+    }
+
+    /* Tab transitions */
+    .tab-panel.hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-5xl mx-auto px-4 sm:px-8 py-6 sm:py-8 flex flex-col gap-6">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[var(--border)]">
+      <div class="flex items-baseline gap-3">
+        <h1 class="text-lg sm:text-xl font-medium tracking-tight text-[var(--foreground)]">
+          手感实验室 <span class="font-mono-tabular text-xs font-normal text-[var(--muted-foreground)] ml-1 tracking-wider">TACTILE LAB</span>
+        </h1>
+        <span class="text-xs text-[var(--muted-foreground)] hidden sm:inline">声控与电子盘串 · 三款原型合集</span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="font-mono-tabular text-xs text-[var(--muted-foreground)]">
+          累计解压 <strong id="global-counter" class="text-[var(--foreground)] font-medium">0</strong> 次
+        </span>
+        <button
+          id="btn-mute"
+          type="button"
+          class="px-3 py-1.5 rounded-full text-xs border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:border-[var(--foreground)] transition-colors"
+        >
+          音效：开
+        </button>
+      </div>
+    </header>
+
+    <!-- Mode Switcher Tabs -->
+    <nav class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1" role="tablist">
+      <button
+        role="tab"
+        aria-selected="true"
+        data-tab="keyboard"
+        class="tab-btn px-4 py-2 rounded-full text-xs font-medium bg-[var(--foreground)] text-[var(--background)] transition-colors"
+      >
+        01 · 机械键盘试轴器
+      </button>
+      <button
+        role="tab"
+        aria-selected="false"
+        data-tab="fidget"
+        class="tab-btn px-4 py-2 rounded-full text-xs font-medium bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] transition-colors"
+      >
+        02 · 复古实体开关板
+      </button>
+      <button
+        role="tab"
+        aria-selected="false"
+        data-tab="sand"
+        class="tab-btn px-4 py-2 rounded-full text-xs font-medium bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] transition-colors"
+      >
+        03 · 电子枯山水沙盘
+      </button>
+    </nav>
+
+    <!-- ======================================================= -->
+    <!-- TAB 1: MECHANICAL KEYBOARD SWITCH TESTER                -->
+    <!-- ======================================================= -->
+    <section id="panel-keyboard" class="tab-panel flex flex-col gap-5">
+      <!-- Controls Row -->
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-4 sm:p-5 surface-grain flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-[var(--muted-foreground)] mr-1">轴体音色</span>
+          <button data-switch="mahjong" class="sw-btn px-3 py-1.5 rounded-full text-xs bg-[var(--foreground)] text-[var(--background)] transition-colors">麻将音 · Thock</button>
+          <button data-switch="pebble" class="sw-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">石子音 · Creamy</button>
+          <button data-switch="blue" class="sw-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">青轴 · Clicky</button>
+          <button data-switch="rain" class="sw-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors">雨滴音 · Raindrop</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span class="text-xs text-[var(--muted-foreground)] mr-1">键帽配色</span>
+          <button data-theme="retro" class="kc-theme-btn w-6 h-6 rounded-full border-2 border-[var(--foreground)]" style="background: linear-gradient(135deg, #ece8df 50%, #d96b43 50%);" title="复古灰白"></button>
+          <button data-theme="matcha" class="kc-theme-btn w-6 h-6 rounded-full border border-[var(--border)]" style="background: linear-gradient(135deg, #e7eadf 50%, #6f8a6e 50%);" title="抹茶拿铁"></button>
+          <button data-theme="carbon" class="kc-theme-btn w-6 h-6 rounded-full border border-[var(--border)]" style="background: linear-gradient(135deg, #2d3036 50%, #e09f3e 50%);" title="极简碳黑"></button>
+          <button data-theme="milk" class="kc-theme-btn w-6 h-6 rounded-full border border-[var(--border)]" style="background: linear-gradient(135deg, #f4efe6 50%, #a58d74 50%);" title="燕麦拿铁"></button>
+        </div>
+      </div>
+
+      <!-- Keyboard Chassis -->
+      <div id="kb-chassis" class="rounded-3xl p-4 sm:p-6 border border-[var(--card-border)] surface-grain transition-colors" style="background: #d8d4ca; box-shadow: inset 0 2px 6px rgba(255,255,255,0.45), 0 12px 30px rgba(0,0,0,0.12);">
+        <div class="flex items-center justify-between mb-4 px-1">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[#4ade80] opacity-80"></span>
+            <span id="kb-badge" class="font-mono-tabular text-xs tracking-widest opacity-70" style="color: #2b2a27;">SŌRA-12 · 麻将音 (45g 线性轴)</span>
+          </div>
+          <span id="kb-last-key" class="font-mono-tabular text-xs opacity-60" style="color: #2b2a27;">直接点击或敲击电脑键盘</span>
+        </div>
+
+        <!-- 4x3 Custom Macro Pad + Spacebar -->
+        <div id="keycap-grid" class="grid grid-cols-4 gap-2.5 sm:gap-3">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <p class="text-xs text-[var(--muted-foreground)] px-1">
+        提示：电脑端可直接按键盘上的 <code class="font-mono-tabular px-1.5 py-0.5 rounded bg-[var(--card)] border border-[var(--border)]">Q W E R / A S D F / Z X C V / Space</code> 盲打试听不同轴体音色。
+      </p>
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- TAB 2: RETRO PHYSICAL FIDGET SWITCHBOARD                -->
+    <!-- ======================================================= -->
+    <section id="panel-fidget" class="tab-panel hidden grid grid-cols-1 md:grid-cols-12 gap-5">
+
+      <!-- Module A: Heavy Metal Toggle Bank (6 cols) -->
+      <div class="md:col-span-6 bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 sm:p-6 surface-grain flex flex-col justify-between gap-6">
+        <div class="flex items-center justify-between">
+          <span class="text-xs tracking-wider text-[var(--muted-foreground)]">金属拨动开关 · TOGGLES</span>
+          <span id="toggle-count-label" class="font-mono-tabular text-xs text-[var(--muted-foreground)]">0 / 4 ON</span>
+        </div>
+
+        <div class="grid grid-cols-4 gap-3 justify-items-center py-2">
+          <div class="flex flex-col items-center gap-2.5">
+            <span class="toggle-led w-2 h-2 rounded-full bg-[var(--border)] transition-all"></span>
+            <div class="toggle-housing bg-[var(--background)] border border-[var(--border)]" data-on="false" data-idx="0">
+              <div class="toggle-lever"></div>
+            </div>
+            <span class="font-mono-tabular text-xs text-[var(--muted-foreground)]">AUX 1</span>
+          </div>
+          <div class="flex flex-col items-center gap-2.5">
+            <span class="toggle-led w-2 h-2 rounded-full bg-[var(--border)] transition-all"></span>
+            <div class="toggle-housing bg-[var(--background)] border border-[var(--border)]" data-on="false" data-idx="1">
+              <div class="toggle-lever"></div>
+            </div>
+            <span class="font-mono-tabular text-xs text-[var(--muted-foreground)]">AUX 2</span>
+          </div>
+          <div class="flex flex-col items-center gap-2.5">
+            <span class="toggle-led w-2 h-2 rounded-full bg-[var(--border)] transition-all"></span>
+            <div class="toggle-housing bg-[var(--background)] border border-[var(--border)]" data-on="false" data-idx="2">
+              <div class="toggle-lever"></div>
+            </div>
+            <span class="font-mono-tabular text-xs text-[var(--muted-foreground)]">GAIN</span>
+          </div>
+          <div class="flex flex-col items-center gap-2.5">
+            <span class="toggle-led w-2 h-2 rounded-full bg-[var(--border)] transition-all"></span>
+            <div class="toggle-housing bg-[var(--background)] border border-[var(--border)]" data-on="false" data-idx="3">
+              <div class="toggle-lever"></div>
+            </div>
+            <span class="font-mono-tabular text-xs text-[var(--muted-foreground)]">TAPE</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Module B: 24-Detent Rotary Dial & Pull-Chain Lamp (6 cols) -->
+      <div class="md:col-span-6 grid grid-cols-2 gap-5">
+        <!-- Rotary Detent Knob -->
+        <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 surface-grain flex flex-col items-center justify-between gap-4">
+          <div class="w-full flex items-center justify-between">
+            <span class="text-xs text-[var(--muted-foreground)]">棘轮旋钮</span>
+            <span id="dial-step" class="font-mono-tabular text-xs text-[var(--foreground)]">00</span>
+          </div>
+          <div id="rotary-knob" class="rotary-knob relative flex items-center justify-center">
+            <div id="rotary-indicator" class="w-full h-full relative" style="transform: rotate(0deg);">
+              <div class="w-2 h-2 rounded-full bg-[var(--foreground)] absolute top-3 left-1/2 -translate-x-1/2"></div>
+            </div>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)] text-center">拖动或滚轮旋转</span>
+        </div>
+
+        <!-- Pull-Chain Warm Lamp -->
+        <div id="lamp-card" class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 surface-grain flex flex-col items-center justify-between gap-2 transition-colors relative overflow-hidden">
+          <div id="lamp-glow" class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-300" style="background: radial-gradient(circle at 50% 22%, rgba(251, 191, 36, 0.28), transparent 72%);"></div>
+          <div class="w-full flex items-center justify-between relative z-10">
+            <span class="text-xs text-[var(--muted-foreground)]">老式拉绳灯</span>
+            <span id="lamp-state" class="font-mono-tabular text-xs text-[var(--muted-foreground)]">OFF</span>
+          </div>
+          <div id="pull-cord" class="pull-cord-wrap flex flex-col items-center py-2 relative z-10" title="下拉拉绳开关">
+            <div id="lamp-bulb" class="w-10 h-10 rounded-full border border-[var(--border)] bg-[var(--background)] transition-all duration-300 mb-1"></div>
+            <div class="w-0.5 h-10 bg-[var(--border)]"></div>
+            <div class="w-4 h-6 rounded-full bg-[var(--foreground)] opacity-85 shadow-sm"></div>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)] relative z-10">轻点下拉开关</span>
+        </div>
+      </div>
+
+      <!-- Module C: Infinite Bubble Wrap (7 cols) -->
+      <div class="md:col-span-7 bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 sm:p-6 surface-grain flex flex-col gap-4">
+        <div class="flex items-center justify-between">
+          <span class="text-xs tracking-wider text-[var(--muted-foreground)]">无限气泡膜 · BUBBLE WRAP</span>
+          <button id="btn-refill-bubbles" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline underline-offset-4">
+            换一张新的
+          </button>
+        </div>
+        <div id="bubble-grid" class="grid grid-cols-6 sm:grid-cols-8 gap-2.5 justify-items-center py-1">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Module D: Heavy Mechanical Shutter Buttons (5 cols) -->
+      <div class="md:col-span-5 bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-5 sm:p-6 surface-grain flex flex-col justify-between gap-5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs tracking-wider text-[var(--muted-foreground)]">机械快门 · SHUTTER</span>
+          <span id="shutter-count" class="font-mono-tabular text-xs text-[var(--muted-foreground)]">EXP 000</span>
+        </div>
+        <div class="flex items-center justify-around py-3">
+          <div class="flex flex-col items-center gap-2.5">
+            <button id="btn-shutter-red" type="button" class="shutter-btn" style="background: linear-gradient(180deg, #e05d44 0%, #b83b24 100%);" aria-label="红色快门按钮"></button>
+            <span class="text-xs text-[var(--muted-foreground)]">快门 · 咔嚓</span>
+          </div>
+          <div class="flex flex-col items-center gap-2.5">
+            <button id="btn-shutter-silver" type="button" class="shutter-btn" style="background: linear-gradient(180deg, #d6d3cd 0%, #9b968e 100%);" aria-label="银色重击按钮"></button>
+            <span class="text-xs text-[var(--muted-foreground)]">机械归零</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================= -->
+    <!-- TAB 3: ZEN SAND GARDEN (KARESANSUI)                     -->
+    <!-- ======================================================= -->
+    <section id="panel-sand" class="tab-panel hidden flex flex-col gap-4">
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-2xl p-4 sm:p-5 surface-grain flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-[var(--muted-foreground)] mr-1">木耙工具</span>
+          <button data-rake="5" class="rake-btn px-3 py-1.5 rounded-full text-xs bg-[var(--foreground)] text-[var(--background)]">五齿细纹</button>
+          <button data-rake="3" class="rake-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">三齿宽纹</button>
+          <button data-rake="stone" class="rake-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]">放置苔石</button>
+        </div>
+
+        <button id="btn-smooth-sand" type="button" class="px-3.5 py-1.5 rounded-full text-xs border border-[var(--border)] text-[var(--foreground)] hover:border-[var(--foreground)] transition-colors">
+          抚平沙面
+        </button>
+      </div>
+
+      <div class="relative rounded-2xl overflow-hidden border border-[var(--card-border)] shadow-inner" style="height: 390px;">
+        <canvas id="sand-canvas" class="w-full h-full block touch-none cursor-crosshair"></canvas>
+        <div class="absolute bottom-3 left-4 pointer-events-none">
+          <span class="font-serif-cn text-xs tracking-widest opacity-60" id="sand-hint">指尖轻划，听细沙流转</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    (() => {
+      // =========================================================
+      // 0. Global Audio Engine & Counter
+      // =========================================================
+      let audioCtx = null;
+      let noiseBuffer = null;
+      let muted = false;
+      let totalInteractions = 0;
+
+      const globalCounterEl = document.getElementById('global-counter');
+      const btnMute = document.getElementById('btn-mute');
+
+      function bumpCounter() {
+        totalInteractions += 1;
+        globalCounterEl.textContent = totalInteractions;
+      }
+
+      function ensureAudio() {
+        if (muted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AC();
+          const len = audioCtx.sampleRate * 1.5;
+          noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      btnMute.addEventListener('click', () => {
+        muted = !muted;
+        btnMute.textContent = muted ? '音效：关' : '音效：开';
+      });
+
+      // Helper for short filtered noise burst
+      function playNoiseBurst(ctx, now, freq, q, dur, gainVal, filterType = 'bandpass') {
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = filterType;
+        filter.frequency.setValueAtTime(freq, now);
+        filter.Q.setValueAtTime(q, now);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(gainVal, now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        src.connect(filter).connect(g).connect(ctx.destination);
+        src.start(now, Math.random() * 0.6, dur + 0.02);
+      }
+
+      // =========================================================
+      // Tab Navigation
+      // =========================================================
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          tabBtns.forEach((b) => {
+            const active = b.dataset.tab === target;
+            b.setAttribute('aria-selected', String(active));
+            b.className = active
+              ? 'tab-btn px-4 py-2 rounded-full text-xs font-medium bg-[var(--foreground)] text-[var(--background)] transition-colors'
+              : 'tab-btn px-4 py-2 rounded-full text-xs font-medium bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] transition-colors';
+          });
+          tabPanels.forEach((p) => p.classList.toggle('hidden', p.id !== `panel-${target}`));
+          if (target === 'sand') {
+            requestAnimationFrame(initSandCanvasIfNeeded);
+          }
+        });
+      });
+
+      // =========================================================
+      // 1. MECHANICAL KEYBOARD SWITCH TESTER
+      // =========================================================
+      let currentSwitch = 'mahjong';
+      let currentKcTheme = 'retro';
+
+      const switchMeta = {
+        mahjong: 'SŌRA-12 · 麻将音 (45g 厚润线性轴)',
+        pebble: 'SŌRA-12 · 石子音 (42g 闷脆提前触底)',
+        blue: 'SŌRA-12 · 青轴 (55g 清脆段落轴)',
+        rain: 'SŌRA-12 · 雨滴音 (38g 轻盈石膏音)',
+      };
+
+      const kcThemes = {
+        retro:  { chassis: '#d8d4ca', text: '#2b2a27', keyBg: '#f3f0e8', keyEdge: '#c5bfb1', accentBg: '#d96b43', accentEdge: '#a84a28', accentText: '#fff8f3', modBg: '#dfdbd0', modEdge: '#b5afa2' },
+        matcha: { chassis: '#cfd5c8', text: '#253126', keyBg: '#eef1e8', keyEdge: '#bcc5b4', accentBg: '#5e7d5d', accentEdge: '#415940', accentText: '#f4f8f2', modBg: '#dce2d4', modEdge: '#aab5a1' },
+        carbon: { chassis: '#1f2227', text: '#e5e7eb', keyBg: '#32363f', keyEdge: '#191b20', accentBg: '#d99636', accentEdge: '#9e681b', accentText: '#1a1610', modBg: '#282b33', modEdge: '#15171b' },
+        milk:   { chassis: '#e2d9cd', text: '#3a3028', keyBg: '#f7f3ec', keyEdge: '#cec3b3', accentBg: '#9f8266', accentEdge: '#785f47', accentText: '#fcfaf7', modBg: '#ebe3d7', modEdge: '#c1b5a3' },
+      };
+
+      const keyLayout = [
+        { code: 'KeyQ', label: 'Q', sub: 'ESC', type: 'accent' },
+        { code: 'KeyW', label: 'W', sub: '01', type: 'normal' },
+        { code: 'KeyE', label: 'E', sub: '02', type: 'normal' },
+        { code: 'KeyR', label: 'R', sub: 'DEL', type: 'mod' },
+        { code: 'KeyA', label: 'A', sub: '03', type: 'normal' },
+        { code: 'KeyS', label: 'S', sub: '04', type: 'normal' },
+        { code: 'KeyD', label: 'D', sub: '05', type: 'normal' },
+        { code: 'KeyF', label: 'F', sub: 'TAB', type: 'mod' },
+        { code: 'KeyZ', label: 'Z', sub: '06', type: 'normal' },
+        { code: 'KeyX', label: 'X', sub: '07', type: 'normal' },
+        { code: 'KeyC', label: 'C', sub: '08', type: 'normal' },
+        { code: 'KeyV', label: 'V', sub: 'RET', type: 'accent' },
+        { code: 'Space', label: 'SPACE · 空格大键', sub: '6.25U 卫星轴', type: 'space' },
+      ];
+
+      function playKeySound(type, isSpace = false) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const jitter = 0.94 + Math.random() * 0.12;
+        const spacePitch = isSpace ? 0.82 : 1.0;
+
+        if (type === 'mahjong') {
+          // Deep resonant wooden thock
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(165 * jitter * spacePitch, now);
+          osc.frequency.exponentialRampToValueAtTime(68 * spacePitch, now + 0.055);
+          g.gain.setValueAtTime(0.45, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.08);
+          playNoiseBurst(ctx, now, 720 * jitter, 2.2, 0.028, 0.28);
+          playNoiseBurst(ctx, now + 0.006, 2100 * jitter, 1.4, 0.015, 0.1);
+        } else if (type === 'pebble') {
+          // Creamy round marble pebble clack
+          [360, 680].forEach((f, idx) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(f * jitter * spacePitch, now);
+            osc.frequency.exponentialRampToValueAtTime(f * 0.55 * spacePitch, now + 0.035);
+            g.gain.setValueAtTime(idx === 0 ? 0.34 : 0.18, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+            osc.connect(g).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.05);
+          });
+          playNoiseBurst(ctx, now, 1350 * jitter, 2.8, 0.022, 0.24);
+        } else if (type === 'blue') {
+          // Crisp click jacket + high snap
+          playNoiseBurst(ctx, now, 3400 * jitter, 2.5, 0.018, 0.36);
+          const ping = ctx.createOscillator();
+          const pg = ctx.createGain();
+          ping.type = 'square';
+          ping.frequency.setValueAtTime(2200 * jitter, now);
+          ping.frequency.exponentialRampToValueAtTime(900, now + 0.018);
+          pg.gain.setValueAtTime(0.11, now);
+          pg.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+          ping.connect(pg).connect(ctx.destination);
+          ping.start(now);
+          ping.stop(now + 0.022);
+          playNoiseBurst(ctx, now + 0.012, 950 * spacePitch, 1.5, 0.025, 0.18);
+        } else {
+          // Raindrop: delicate glassy water-drop transient
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(780 * jitter * spacePitch, now);
+          osc.frequency.exponentialRampToValueAtTime(1420 * jitter * spacePitch, now + 0.032);
+          g.gain.setValueAtTime(0.2, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+          osc.connect(g).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.06);
+          playNoiseBurst(ctx, now, 1800 * jitter, 3.0, 0.016, 0.14);
+        }
+      }
+
+      const keycapGrid = document.getElementById('keycap-grid');
+      const kbChassis = document.getElementById('kb-chassis');
+      const kbBadge = document.getElementById('kb-badge');
+      const kbLastKey = document.getElementById('kb-last-key');
+
+      function renderKeycaps() {
+        const t = kcThemes[currentKcTheme];
+        kbChassis.style.background = t.chassis;
+        kbBadge.style.color = t.text;
+        kbLastKey.style.color = t.text;
+        kbBadge.textContent = switchMeta[currentSwitch];
+
+        keycapGrid.innerHTML = '';
+        keyLayout.forEach((k) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.code = k.code;
+          const isSpace = k.type === 'space';
+          btn.className = `keycap ${isSpace ? 'col-span-4 h-16' : 'h-16 sm:h-20'}`;
+
+          const bg = k.type === 'accent' ? t.accentBg : k.type === 'mod' ? t.modBg : t.keyBg;
+          const edge = k.type === 'accent' ? t.accentEdge : k.type === 'mod' ? t.modEdge : t.keyEdge;
+          const fg = k.type === 'accent' ? t.accentText : t.text;
+
+          btn.style.background = bg;
+          btn.style.color = fg;
+          btn.style.boxShadow = `0 6px 0 ${edge}, 0 8px 14px rgba(0,0,0,0.16), inset 0 1px 1px rgba(255,255,255,0.35)`;
+
+          btn.innerHTML = `
+            <div class="keycap-inner">
+              <span class="font-mono-tabular text-sm sm:text-base font-medium text-left leading-none">${k.label}</span>
+              <span class="font-mono-tabular text-xs opacity-55 text-right leading-none">${k.sub}</span>
+            </div>
+          `;
+
+          const triggerDown = () => {
+            if (btn.classList.contains('pressed')) return;
+            btn.classList.add('pressed');
+            btn.style.boxShadow = `0 1px 0 ${edge}, 0 2px 4px rgba(0,0,0,0.18), inset 0 1px 2px rgba(0,0,0,0.12)`;
+            playKeySound(currentSwitch, isSpace);
+            bumpCounter();
+            kbLastKey.textContent = `触发: ${k.label}`;
+          };
+
+          const triggerUp = () => {
+            btn.classList.remove('pressed');
+            btn.style.boxShadow = `0 6px 0 ${edge}, 0 8px 14px rgba(0,0,0,0.16), inset 0 1px 1px rgba(255,255,255,0.35)`;
+          };
+
+          btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            triggerDown();
+          });
+          btn.addEventListener('pointerup', triggerUp);
+          btn.addEventListener('pointerleave', triggerUp);
+          btn.addEventListener('pointercancel', triggerUp);
+
+          keycapGrid.appendChild(btn);
+        });
+      }
+
+      document.querySelectorAll('.sw-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentSwitch = btn.dataset.switch;
+          document.querySelectorAll('.sw-btn').forEach((b) => {
+            const active = b.dataset.switch === currentSwitch;
+            b.className = active
+              ? 'sw-btn px-3 py-1.5 rounded-full text-xs bg-[var(--foreground)] text-[var(--background)] transition-colors'
+              : 'sw-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors';
+          });
+          kbBadge.textContent = switchMeta[currentSwitch];
+          playKeySound(currentSwitch, false);
+        });
+      });
+
+      document.querySelectorAll('.kc-theme-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentKcTheme = btn.dataset.theme;
+          document.querySelectorAll('.kc-theme-btn').forEach((b) => {
+            const active = b.dataset.theme === currentKcTheme;
+            b.className = active
+              ? 'kc-theme-btn w-6 h-6 rounded-full border-2 border-[var(--foreground)]'
+              : 'kc-theme-btn w-6 h-6 rounded-full border border-[var(--border)]';
+          });
+          renderKeycaps();
+        });
+      });
+
+      // Physical keyboard support when keyboard tab is active
+      window.addEventListener('keydown', (e) => {
+        if (document.getElementById('panel-keyboard').classList.contains('hidden')) return;
+        if (e.repeat) return;
+        const targetBtn = keycapGrid.querySelector(`[data-code="${e.code}"]`);
+        if (targetBtn) {
+          e.preventDefault();
+          targetBtn.dispatchEvent(new PointerEvent('pointerdown'));
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        const targetBtn = keycapGrid.querySelector(`[data-code="${e.code}"]`);
+        if (targetBtn) targetBtn.dispatchEvent(new PointerEvent('pointerup'));
+      });
+
+      renderKeycaps();
+
+      // =========================================================
+      // 2. RETRO PHYSICAL FIDGET SWITCHBOARD
+      // =========================================================
+      function playToggleSnap(isOn) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        playNoiseBurst(ctx, now, isOn ? 2400 : 1850, 3.0, 0.015, 0.35);
+        playNoiseBurst(ctx, now + 0.018, isOn ? 1100 : 880, 2.2, 0.022, 0.28);
+      }
+
+      function playRatchetTick() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        playNoiseBurst(ctx, now, 2800 + Math.random() * 300, 4.0, 0.009, 0.22);
+      }
+
+      function playBubblePop() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const base = 240 + Math.random() * 170;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(base, now);
+        osc.frequency.exponentialRampToValueAtTime(base * 2.6, now + 0.024);
+        g.gain.setValueAtTime(0.32, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.035);
+        playNoiseBurst(ctx, now + 0.008, 1900, 1.8, 0.014, 0.18);
+      }
+
+      function playShutterClick(heavy = true) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        playNoiseBurst(ctx, now, heavy ? 2600 : 1600, 2.2, 0.016, 0.32);
+        playNoiseBurst(ctx, now + 0.032, heavy ? 1400 : 900, 1.6, 0.03, 0.35);
+      }
+
+      // 2A. Metal Toggle Switches
+      const toggleHousings = document.querySelectorAll('.toggle-housing');
+      const toggleCountLabel = document.getElementById('toggle-count-label');
+
+      toggleHousings.forEach((sw) => {
+        sw.addEventListener('pointerdown', () => {
+          const next = sw.dataset.on !== 'true';
+          sw.dataset.on = String(next);
+          const led = sw.parentElement.querySelector('.toggle-led');
+          if (next) {
+            led.style.background = '#f59e0b';
+            led.style.boxShadow = '0 0 8px rgba(245, 158, 11, 0.75)';
+          } else {
+            led.style.background = 'var(--border)';
+            led.style.boxShadow = 'none';
+          }
+          const onCount = Array.from(toggleHousings).filter((el) => el.dataset.on === 'true').length;
+          toggleCountLabel.textContent = `${onCount} / 4 ON`;
+          playToggleSnap(next);
+          bumpCounter();
+        });
+      });
+
+      // 2B. 24-Detent Rotary Knob
+      const rotaryKnob = document.getElementById('rotary-knob');
+      const rotaryIndicator = document.getElementById('rotary-indicator');
+      const dialStepEl = document.getElementById('dial-step');
+      let dialStep = 0;
+      let isDraggingDial = false;
+      let lastPointerAngle = 0;
+
+      function updateDial(deltaSteps) {
+        if (deltaSteps === 0) return;
+        dialStep = (dialStep + deltaSteps + 2400) % 24;
+        rotaryIndicator.style.transform = `rotate(${dialStep * 15}deg)`;
+        dialStepEl.textContent = String(dialStep).padStart(2, '0');
+        playRatchetTick();
+        bumpCounter();
+      }
+
+      function getPointerAngle(e) {
+        const rect = rotaryKnob.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        return Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
+      }
+
+      rotaryKnob.addEventListener('pointerdown', (e) => {
+        isDraggingDial = true;
+        rotaryKnob.setPointerCapture(e.pointerId);
+        lastPointerAngle = getPointerAngle(e);
+      });
+
+      rotaryKnob.addEventListener('pointermove', (e) => {
+        if (!isDraggingDial) return;
+        const angle = getPointerAngle(e);
+        let diff = angle - lastPointerAngle;
+        if (diff > 180) diff -= 360;
+        if (diff < -180) diff += 360;
+        if (Math.abs(diff) >= 15) {
+          const steps = Math.trunc(diff / 15);
+          lastPointerAngle += steps * 15;
+          updateDial(steps);
+        }
+      });
+
+      rotaryKnob.addEventListener('pointerup', () => { isDraggingDial = false; });
+      rotaryKnob.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        updateDial(e.deltaY > 0 ? 1 : -1);
+      }, { passive: false });
+
+      // 2C. Pull-Chain Lamp
+      const pullCord = document.getElementById('pull-cord');
+      const lampGlow = document.getElementById('lamp-glow');
+      const lampBulb = document.getElementById('lamp-bulb');
+      const lampStateEl = document.getElementById('lamp-state');
+      let lampOn = false;
+
+      pullCord.addEventListener('pointerdown', () => {
+        pullCord.classList.add('pulled');
+        lampOn = !lampOn;
+        lampGlow.style.opacity = lampOn ? '1' : '0';
+        lampBulb.style.background = lampOn ? '#fbbf24' : 'var(--background)';
+        lampBulb.style.boxShadow = lampOn ? '0 0 24px rgba(251, 191, 36, 0.7)' : 'none';
+        lampStateEl.textContent = lampOn ? 'ON' : 'OFF';
+        playToggleSnap(lampOn);
+        bumpCounter();
+        setTimeout(() => pullCord.classList.remove('pulled'), 160);
+      });
+
+      // 2D. Infinite Bubble Wrap
+      const bubbleGrid = document.getElementById('bubble-grid');
+      const btnRefillBubbles = document.getElementById('btn-refill-bubbles');
+
+      function buildBubbles() {
+        bubbleGrid.innerHTML = '';
+        for (let i = 0; i < 24; i++) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'bubble-cell';
+          b.setAttribute('aria-label', '气泡');
+          b.addEventListener('pointerdown', () => {
+            if (b.classList.contains('popped')) return;
+            b.classList.add('popped');
+            playBubblePop();
+            bumpCounter();
+            // Auto refill gently if all popped
+            if (!bubbleGrid.querySelector('.bubble-cell:not(.popped)')) {
+              setTimeout(buildBubbles, 650);
+            }
+          });
+          bubbleGrid.appendChild(b);
+        }
+      }
+      btnRefillBubbles.addEventListener('click', buildBubbles);
+      buildBubbles();
+
+      // 2E. Heavy Mechanical Shutter Buttons
+      let expCount = 0;
+      const shutterCountEl = document.getElementById('shutter-count');
+      document.getElementById('btn-shutter-red').addEventListener('pointerdown', () => {
+        expCount += 1;
+        shutterCountEl.textContent = `EXP ${String(expCount).padStart(3, '0')}`;
+        playShutterClick(true);
+        bumpCounter();
+      });
+      document.getElementById('btn-shutter-silver').addEventListener('pointerdown', () => {
+        expCount = 0;
+        shutterCountEl.textContent = 'EXP 000';
+        playShutterClick(false);
+        bumpCounter();
+      });
+
+      // =========================================================
+      // 3. ZEN SAND GARDEN (KARESANSUI CANVAS)
+      // =========================================================
+      const sandCanvas = document.getElementById('sand-canvas');
+      const sandCtx = sandCanvas.getContext('2d');
+      let sandInitialized = false;
+      let rakeMode = '5'; // '5', '3', 'stone'
+      let isRaking = false;
+      let lastSandPt = null;
+      let stones = [];
+      let sandAudioNode = null;
+      let sandGainNode = null;
+
+      function isLightTheme() {
+        if (document.documentElement.classList.contains('light')) return true;
+        if (document.documentElement.classList.contains('dark')) return false;
+        const bg = getComputedStyle(document.documentElement).getPropertyValue('--background').trim();
+        if (bg.startsWith('#')) {
+          const hex = bg.replace('#', '');
+          const r = parseInt(hex.substring(0, 2), 16);
+          const g = parseInt(hex.substring(2, 4), 16);
+          const b = parseInt(hex.substring(4, 6), 16);
+          return (r * 0.299 + g * 0.587 + b * 0.114) > 140;
+        }
+        return false;
+      }
+
+      function getSandPalette() {
+        return isLightTheme()
+          ? { base: '#eae3d5', grain1: 'rgba(130,115,95,0.08)', grain2: 'rgba(255,255,255,0.18)', shadow: 'rgba(120,104,84,0.34)', highlight: 'rgba(255,252,244,0.68)', stone: '#5b5955', stoneHi: '#7c7a74' }
+          : { base: '#2c2925', grain1: 'rgba(0,0,0,0.16)', grain2: 'rgba(255,245,230,0.05)', shadow: 'rgba(10,9,8,0.55)', highlight: 'rgba(218,206,188,0.18)', stone: '#4c4944', stoneHi: '#6b6760' };
+      }
+
+      function drawSmoothSandBase() {
+        const w = sandCanvas.width;
+        const h = sandCanvas.height;
+        const pal = getSandPalette();
+        sandCtx.fillStyle = pal.base;
+        sandCtx.fillRect(0, 0, w, h);
+
+        // Fine sand grain texture
+        for (let i = 0; i < 4200; i++) {
+          const x = Math.random() * w;
+          const y = Math.random() * h;
+          sandCtx.fillStyle = i % 2 === 0 ? pal.grain1 : pal.grain2;
+          sandCtx.fillRect(x, y, 1.5, 1.5);
+        }
+
+        // Subtle resting horizontal zen lines
+        sandCtx.lineWidth = 1.2;
+        for (let y = 18; y < h; y += 16) {
+          sandCtx.beginPath();
+          sandCtx.moveTo(0, y);
+          sandCtx.lineTo(w, y);
+          sandCtx.strokeStyle = pal.shadow;
+          sandCtx.globalAlpha = 0.16;
+          sandCtx.stroke();
+        }
+        sandCtx.globalAlpha = 1;
+
+        stones.forEach((s) => drawStone(s.x, s.y, s.r));
+      }
+
+      function drawStone(x, y, r) {
+        const pal = getSandPalette();
+        // Concentric zen sand rings around stone
+        for (let ring = 1; ring <= 3; ring++) {
+          sandCtx.beginPath();
+          sandCtx.ellipse(x, y, r + ring * 11, r * 0.8 + ring * 9, 0, 0, Math.PI * 2);
+          sandCtx.strokeStyle = pal.shadow;
+          sandCtx.lineWidth = 2;
+          sandCtx.stroke();
+
+          sandCtx.beginPath();
+          sandCtx.ellipse(x, y + 1.5, r + ring * 11, r * 0.8 + ring * 9, 0, 0, Math.PI * 2);
+          sandCtx.strokeStyle = pal.highlight;
+          sandCtx.lineWidth = 1.2;
+          sandCtx.stroke();
+        }
+
+        // Soft drop shadow
+        sandCtx.beginPath();
+        sandCtx.ellipse(x + 3, y + 5, r * 1.05, r * 0.82, -0.15, 0, Math.PI * 2);
+        sandCtx.fillStyle = 'rgba(0,0,0,0.26)';
+        sandCtx.fill();
+
+        // Organic Zen rock body
+        const grad = sandCtx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.15, x, y, r * 1.1);
+        grad.addColorStop(0, pal.stoneHi);
+        grad.addColorStop(1, pal.stone);
+        sandCtx.beginPath();
+        sandCtx.ellipse(x, y, r, r * 0.78, -0.15, 0, Math.PI * 2);
+        sandCtx.fillStyle = grad;
+        sandCtx.fill();
+      }
+
+      function drawRakeStroke(p1, p2) {
+        const pal = getSandPalette();
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1.5) return;
+
+        const nx = -dy / dist;
+        const ny = dx / dist;
+        const tines = rakeMode === '3' ? 3 : 5;
+        const spacing = rakeMode === '3' ? 14 : 9;
+        const half = ((tines - 1) * spacing) / 2;
+
+        sandCtx.lineCap = 'round';
+        for (let i = 0; i < tines; i++) {
+          const offset = i * spacing - half;
+          const ox = nx * offset;
+          const oy = ny * offset;
+
+          // Groove shadow
+          sandCtx.beginPath();
+          sandCtx.moveTo(p1.x + ox, p1.y + oy);
+          sandCtx.lineTo(p2.x + ox, p2.y + oy);
+          sandCtx.strokeStyle = pal.shadow;
+          sandCtx.lineWidth = rakeMode === '3' ? 5 : 3.2;
+          sandCtx.stroke();
+
+          // Adjacent sand ridge highlight
+          sandCtx.beginPath();
+          sandCtx.moveTo(p1.x + ox + nx * 2.4, p1.y + oy + ny * 2.4);
+          sandCtx.lineTo(p2.x + ox + nx * 2.4, p2.y + oy + ny * 2.4);
+          sandCtx.strokeStyle = pal.highlight;
+          sandCtx.lineWidth = 1.6;
+          sandCtx.stroke();
+        }
+      }
+
+      function setSandRustle(active) {
+        if (!active) {
+          if (sandGainNode && audioCtx) {
+            sandGainNode.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.06);
+          }
+          return;
+        }
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        if (!sandAudioNode) {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuffer;
+          src.loop = true;
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 2600;
+          filter.Q.value = 1.2;
+          sandGainNode = ctx.createGain();
+          sandGainNode.gain.value = 0.0001;
+          src.connect(filter).connect(sandGainNode).connect(ctx.destination);
+          src.start();
+          sandAudioNode = src;
+        }
+        sandGainNode.gain.setTargetAtTime(0.065, ctx.currentTime, 0.05);
+      }
+
+      function initSandCanvasIfNeeded() {
+        const rect = sandCanvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        if (!sandInitialized) {
+          sandCanvas.width = Math.floor(rect.width * dpr);
+          sandCanvas.height = Math.floor(rect.height * dpr);
+          sandCtx.scale(dpr, dpr);
+          stones = [
+            { x: rect.width * 0.28, y: rect.height * 0.45, r: 24 },
+            { x: rect.width * 0.72, y: rect.height * 0.62, r: 17 },
+          ];
+          sandInitialized = true;
+          drawSmoothSandBase();
+        }
+      }
+
+      function getCanvasPoint(e) {
+        const rect = sandCanvas.getBoundingClientRect();
+        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+      }
+
+      sandCanvas.addEventListener('pointerdown', (e) => {
+        const pt = getCanvasPoint(e);
+        if (rakeMode === 'stone') {
+          const r = 16 + Math.random() * 14;
+          stones.push({ x: pt.x, y: pt.y, r });
+          drawStone(pt.x, pt.y, r);
+          playKeySound('pebble', true);
+          bumpCounter();
+          return;
+        }
+        isRaking = true;
+        lastSandPt = pt;
+        sandCanvas.setPointerCapture(e.pointerId);
+        setSandRustle(true);
+        bumpCounter();
+      });
+
+      sandCanvas.addEventListener('pointermove', (e) => {
+        if (!isRaking || !lastSandPt) return;
+        const pt = getCanvasPoint(e);
+        drawRakeStroke(lastSandPt, pt);
+        lastSandPt = pt;
+      });
+
+      const stopRake = () => {
+        isRaking = false;
+        lastSandPt = null;
+        setSandRustle(false);
+      };
+      sandCanvas.addEventListener('pointerup', stopRake);
+      sandCanvas.addEventListener('pointercancel', stopRake);
+
+      document.querySelectorAll('.rake-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          rakeMode = btn.dataset.rake;
+          document.querySelectorAll('.rake-btn').forEach((b) => {
+            const active = b.dataset.rake === rakeMode;
+            b.className = active
+              ? 'rake-btn px-3 py-1.5 rounded-full text-xs bg-[var(--foreground)] text-[var(--background)]'
+              : 'rake-btn px-3 py-1.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]';
+          });
+        });
+      });
+
+      document.getElementById('btn-smooth-sand').addEventListener('click', () => {
+        stones = [];
+        drawSmoothSandBase();
+        const ctx = ensureAudio();
+        if (ctx) playNoiseBurst(ctx, ctx.currentTime, 1600, 0.8, 0.28, 0.14);
+      });
+
+      window.addEventListener('themechange', () => {
+        if (sandInitialized) drawSmoothSandBase();
+      });
+    })();
+  </script>
+</body>
+</html>
