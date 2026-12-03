@@ -3,58 +3,148 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>静物台 · 声控桌面</title>
+  <title>静物台 · 触手可及</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <!-- Floating Minimal Mute Pill (Only UI Chrome) -->
-  <button id="btn-mute" type="button" class="floating-mute" aria-pressed="false" aria-label="开关声音">
-    <span class="mute-dot"></span>
-    <span id="mute-label">声音开</span>
-  </button>
 
-  <!-- Sunlit Architectural Desk Surface -->
-  <main class="desk-surface">
+  <!-- Floating Top Controls -->
+  <div class="floating-bar">
+    <button id="btn-back-desk" type="button" class="float-pill back-pill hidden" aria-label="放回桌面">
+      <span>← 放回桌面</span>
+    </button>
+    <div class="spacer"></div>
+    <button id="btn-mute" type="button" class="float-pill" aria-pressed="false" aria-label="开关声音">
+      <span class="mute-dot"></span>
+      <span id="mute-label">声音开</span>
+    </button>
+  </div>
 
-    <!-- ===================================================== -->
-    <!-- OBJECT 1: CNC MECHANICAL KEYBOARD (ON-BODY CONTROLS)  -->
-    <!-- ===================================================== -->
-    <section class="desk-item" aria-label="CNC 机械键盘">
+  <!-- ========================================================= -->
+  <!-- VIEW 1: OVERHEAD SUNLIT TACTILE DESK (TAP TO PICK UP)     -->
+  <!-- ========================================================= -->
+  <main id="desk-view" class="desk-view active" aria-label="静物桌面">
+    <div class="desk-canvas">
+      <div class="desk-note">轻点任意物件 · 拿起来玩</div>
+
+      <div class="desk-grid">
+        <!-- 1. Mini CNC Keyboard -->
+        <button type="button" class="desk-obj span-2" data-open="keyboard">
+          <div class="mini-kb">
+            <span class="m-screw tl"></span><span class="m-screw tr"></span>
+            <span class="m-screw bl"></span><span class="m-screw br"></span>
+            <div class="m-kb-well">
+              <span class="m-key acc"></span><span class="m-key"></span><span class="m-key"></span><span class="m-key mod"></span>
+              <span class="m-key"></span><span class="m-key"></span><span class="m-key"></span><span class="m-key mod"></span>
+              <span class="m-key space"></span>
+            </div>
+          </div>
+          <span class="obj-caption">CNC 机械键盘</span>
+        </button>
+
+        <!-- 2. Mini Metal Switchboard -->
+        <button type="button" class="desk-obj" data-open="fidget">
+          <div class="mini-console">
+            <div class="m-toggles">
+              <span class="m-tog"><i class="m-led on"></i><b></b></span>
+              <span class="m-tog"><i class="m-led"></i><b></b></span>
+              <span class="m-tog"><i class="m-led on"></i><b></b></span>
+            </div>
+            <div class="m-lower">
+              <span class="m-dial"></span>
+              <span class="m-shutter"></span>
+            </div>
+          </div>
+          <span class="obj-caption">金属开关台</span>
+        </button>
+
+        <!-- 3. Mini Zen Sand Tray -->
+        <button type="button" class="desk-obj" data-open="sand">
+          <div class="mini-sand">
+            <div class="m-sand-inner">
+              <span class="m-stone"></span>
+            </div>
+          </div>
+          <span class="obj-caption">枯山水沙盘</span>
+        </button>
+
+        <!-- 4. Mini Handpan / Kalimba -->
+        <button type="button" class="desk-obj" data-open="melody">
+          <div class="mini-handpan">
+            <span class="m-ding"></span>
+            <span class="m-dimple d1"></span><span class="m-dimple d2"></span>
+            <span class="m-dimple d3"></span><span class="m-dimple d4"></span>
+            <span class="m-dimple d5"></span><span class="m-dimple d6"></span>
+          </div>
+          <span class="obj-caption">空灵鼓 · 拇指琴</span>
+        </button>
+
+        <!-- 5. Mini Zen Trio -->
+        <button type="button" class="desk-obj" data-open="zen">
+          <div class="mini-zen">
+            <span class="m-bowl"><i></i></span>
+            <span class="m-fish"></span>
+          </div>
+          <span class="obj-caption">风铃 · 颂钵 · 木鱼</span>
+        </button>
+
+        <!-- 6. Mini Pocket Beat Synth -->
+        <button type="button" class="desk-obj" data-open="beat">
+          <div class="mini-synth">
+            <div class="m-oled">86 BPM</div>
+            <div class="m-pads">
+              <i class="p-amber"></i><i></i><i class="p-blue"></i><i></i>
+              <i></i><i class="p-red"></i><i></i><i class="p-green"></i>
+            </div>
+          </div>
+          <span class="obj-caption">口袋节奏机</span>
+        </button>
+
+        <!-- 7. Mini Bubble Wrap -->
+        <button type="button" class="desk-obj" data-open="bubble">
+          <div class="mini-bubbles">
+            <i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i>
+            <i></i><i></i><i></i><i></i>
+          </div>
+          <span class="obj-caption">透明气泡膜</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 2: FULL-SCREEN IMMERSIVE OBJECT STAGE                -->
+  <!-- ========================================================= -->
+  <div id="focus-stage" class="focus-stage" aria-hidden="true">
+
+    <!-- FOCUS 1: CNC MECHANICAL KEYBOARD -->
+    <section id="stage-keyboard" class="stage-panel">
       <div id="kb-chassis" class="cnc-chassis">
-        <span class="screw sc-tl"></span>
-        <span class="screw sc-tr"></span>
-        <span class="screw sc-bl"></span>
-        <span class="screw sc-br"></span>
-
-        <!-- Hardware Controls Mounted Directly on Aluminum Bezel -->
+        <span class="screw sc-tl"></span><span class="screw sc-tr"></span>
+        <span class="screw sc-bl"></span><span class="screw sc-br"></span>
         <div class="chassis-bezel">
-          <button id="btn-cycle-switch" type="button" class="bezel-plate" title="轻按切换轴体">
+          <button id="btn-cycle-switch" type="button" class="bezel-plate">
             <span class="bezel-led"></span>
             <span id="kb-switch-label" class="bezel-engraving">麻将音 · 45G</span>
           </button>
-          <button id="btn-cycle-theme" type="button" class="bezel-plate right" title="轻按切换键帽配色">
+          <button id="btn-cycle-theme" type="button" class="bezel-plate">
             <span id="kb-theme-swatch" class="mini-swatch"></span>
             <span id="kb-theme-label" class="bezel-engraving">阳极银</span>
           </button>
         </div>
-
         <div class="plate-well">
           <div id="keycap-grid" class="keycap-grid"></div>
         </div>
       </div>
+      <p class="stage-whisper">轻按铭牌切换轴体与配色 · 支持横划连击</p>
     </section>
 
-    <!-- ===================================================== -->
-    <!-- OBJECT 2: UNIFIED INDUSTRIAL METAL CONSOLE            -->
-    <!-- ===================================================== -->
-    <section class="desk-item" aria-label="金属开关与旋钮面板">
+    <!-- FOCUS 2: INDUSTRIAL METAL CONSOLE -->
+    <section id="stage-fidget" class="stage-panel">
       <div class="metal-console">
-        <span class="screw sc-tl"></span>
-        <span class="screw sc-tr"></span>
-        <span class="screw sc-bl"></span>
-        <span class="screw sc-br"></span>
-
-        <!-- Top Row: 4 Aviation Chrome Toggles -->
+        <span class="screw sc-tl"></span><span class="screw sc-tr"></span>
+        <span class="screw sc-bl"></span><span class="screw sc-br"></span>
         <div class="toggle-bank">
           <div class="toggle-col">
             <div class="jewel-led"></div>
@@ -89,146 +179,69 @@
             <span class="silkscreen">TAPE</span>
           </div>
         </div>
-
         <div class="console-groove"></div>
-
-        <!-- Bottom Row: Knurled Encoder + Dual Shutters -->
         <div class="console-lower">
           <div class="encoder-unit">
             <div class="dial-bezel">
               <div id="dial-ticks" class="dial-ticks"></div>
               <div id="rotary-knob" class="knurled-dial">
-                <div id="rotary-indicator" class="dial-face">
-                  <div class="dial-notch"></div>
-                </div>
+                <div id="rotary-indicator" class="dial-face"><div class="dial-notch"></div></div>
               </div>
             </div>
             <span id="dial-step" class="silkscreen amber">STEP 00</span>
           </div>
-
-          <div class="shutter-unit">
-            <div class="shutter-pair">
-              <div class="shutter-col">
-                <div class="shutter-collar">
-                  <button id="btn-shutter-red" type="button" class="shutter-cap cap-red" aria-label="机械快门"></button>
-                </div>
-                <span class="silkscreen">SHUTTER</span>
+          <div class="shutter-pair">
+            <div class="shutter-col">
+              <div class="shutter-collar">
+                <button id="btn-shutter-red" type="button" class="shutter-cap cap-red" aria-label="机械快门"></button>
               </div>
-              <div class="shutter-col">
-                <div class="shutter-collar">
-                  <button id="btn-shutter-brass" type="button" class="shutter-cap cap-brass" aria-label="黄铜复位"></button>
-                </div>
-                <span id="shutter-count" class="silkscreen amber">000</span>
+              <span class="silkscreen">SHUTTER</span>
+            </div>
+            <div class="shutter-col">
+              <div class="shutter-collar">
+                <button id="btn-shutter-brass" type="button" class="shutter-cap cap-brass" aria-label="黄铜复位"></button>
               </div>
+              <span id="shutter-count" class="silkscreen amber">000</span>
             </div>
           </div>
         </div>
       </div>
+      <p class="stage-whisper">拨动开关 · 滑动旋钮 · 按下两段快门</p>
     </section>
 
-    <!-- ===================================================== -->
-    <!-- OBJECT 3: ZEN ACOUSTIC TRIO DIRECTLY ON DESK          -->
-    <!-- ===================================================== -->
-    <section class="desk-item zen-trio" aria-label="风铃 颂钵 木鱼">
-      <!-- Blown Glass Wind Chime -->
-      <div class="zen-object">
-        <button id="btn-auto-breeze" type="button" class="wood-hook" title="点按挂钩开关自动微风">
-          <span class="hook-dot" id="breeze-dot"></span>
-        </button>
-        <div id="chime-pendulum" class="chime-pendulum">
-          <div class="chime-cord"></div>
-          <div class="glass-bell">
-            <div class="brass-clapper"></div>
-          </div>
-          <div id="chime-lower" class="chime-lower">
-            <div class="chime-cord short"></div>
-            <div class="washi-strip"><span>清风来</span></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Hammered Brass Singing Bowl -->
-      <div class="zen-object">
-        <div class="bowl-stage">
-          <button id="btn-singing-bowl" type="button" class="brass-bowl" aria-label="敲击或长按磨钵">
-            <span class="brass-interior"><span class="serif-label">静心</span></span>
-            <span id="bowl-aura" class="bowl-aura"></span>
-          </button>
-          <div id="bowl-mallet" class="bowl-mallet" aria-hidden="true">
-            <div class="mallet-head"></div>
-            <div class="mallet-stick"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Sculpted Camphor Wooden Fish -->
-      <div id="fish-stage" class="zen-object fish-object">
-        <div id="fish-mallet" class="fish-mallet" aria-hidden="true">
-          <div class="fish-mallet-tip"></div>
-          <div class="fish-mallet-rod"></div>
-        </div>
-        <button id="btn-wooden-fish" type="button" class="fish-btn" aria-label="敲击木鱼">
-          <svg width="118" height="98" viewBox="0 0 142 118" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <defs>
-              <radialGradient id="woodBody" cx="38%" cy="32%" r="68%">
-                <stop offset="0%" stop-color="#c98e5b"/>
-                <stop offset="52%" stop-color="#8b552c"/>
-                <stop offset="100%" stop-color="#4e2d15"/>
-              </radialGradient>
-            </defs>
-            <ellipse cx="71" cy="103" rx="48" ry="8" fill="#000" opacity="0.24"/>
-            <path d="M22 62C22 32 45 16 74 16C104 16 122 35 122 62C122 86 102 98 72 98C42 98 22 86 22 62Z" fill="url(#woodBody)" stroke="#3d220f" stroke-width="2"/>
-            <path d="M32 54C34 34 52 24 74 24C94 24 109 34 113 48" stroke="#f2cfa6" stroke-width="2.2" stroke-linecap="round" opacity="0.32"/>
-            <path d="M68 60H118" stroke="#261306" stroke-width="7.5" stroke-linecap="round"/>
-            <circle cx="64" cy="60" r="8" fill="#261306"/>
-          </svg>
-        </button>
-      </div>
-    </section>
-
-    <!-- ===================================================== -->
-    <!-- OBJECT 4: HINOKI ZEN SAND TRAY (RIM-MOUNTED TOOLS)    -->
-    <!-- ===================================================== -->
-    <section class="desk-item" aria-label="枯山水沙盘">
-      <div class="hinoki-frame">
-        <!-- Physical tools resting on the wooden tray rim -->
+    <!-- FOCUS 3: FULL-SCREEN 3D ZEN SAND TRAY -->
+    <section id="stage-sand" class="stage-panel full-sand-panel">
+      <div class="hinoki-frame full-hinoki">
         <div class="rim-tools">
           <div class="rim-group">
             <button type="button" data-rake="5" class="rim-tool active">五齿耙</button>
             <button type="button" data-rake="3" class="rim-tool">三齿耙</button>
             <button type="button" data-rake="stone" class="rim-tool">放苔石</button>
           </div>
-          <button id="btn-smooth-sand" type="button" class="rim-tool sweep-btn">推板抚平</button>
+          <button id="btn-smooth-sand" type="button" class="rim-tool">推板抚平</button>
         </div>
-        <div class="hinoki-inner">
+        <div class="hinoki-inner full-sand-inner">
           <canvas id="sand-canvas" class="sand-canvas"></canvas>
           <div id="sand-sweeper" class="sand-sweeper" aria-hidden="true"></div>
         </div>
       </div>
     </section>
 
-    <!-- ===================================================== -->
-    <!-- OBJECT 5: HANDPAN & WALNUT KALIMBA (DIRECT ON DESK)   -->
-    <!-- ===================================================== -->
-    <section class="desk-item melody-desk" aria-label="空灵鼓与拇指琴">
+    <!-- FOCUS 4: HANDPAN & WALNUT KALIMBA -->
+    <section id="stage-melody" class="stage-panel melody-stage">
       <canvas id="melody-ripple-canvas" class="ripple-canvas"></canvas>
-
-      <!-- Subtle Brass Plaque Controls -->
       <div class="desk-plaques">
         <button id="btn-flip-inst" type="button" class="brass-plaque">切换：胡桃木拇指琴</button>
         <button id="btn-cycle-scale" type="button" class="brass-plaque">调式：治愈大调</button>
       </div>
-
       <div id="view-handpan" class="inst-view active">
         <div class="handpan-shell">
           <button type="button" data-note-idx="0" class="tone-field ding-pad">
-            <span class="note-label">D3</span>
-            <span class="note-sub">DING</span>
+            <span class="note-label">D3</span><span class="note-sub">DING</span>
           </button>
           <div id="handpan-ring" class="handpan-ring"></div>
         </div>
       </div>
-
       <div id="view-kalimba" class="inst-view">
         <div class="walnut-box">
           <div class="soundhole"></div>
@@ -236,56 +249,98 @@
           <div id="kalimba-tines" class="kalimba-tines"></div>
         </div>
       </div>
+      <p class="stage-whisper">五声音阶 · 拇指琴支持横滑刮奏</p>
     </section>
 
-    <!-- ===================================================== -->
-    <!-- OBJECT 6: POCKET HARDWARE BEAT SYNTH                  -->
-    <!-- ===================================================== -->
-    <section class="desk-item" aria-label="口袋节奏机">
+    <!-- FOCUS 5: ZEN ACOUSTIC TRIO -->
+    <section id="stage-zen" class="stage-panel">
+      <div class="zen-focus-layout">
+        <div class="zen-object">
+          <button id="btn-auto-breeze" type="button" class="wood-hook" title="自动微风开关">
+            <span class="hook-dot" id="breeze-dot"></span>
+          </button>
+          <div id="chime-pendulum" class="chime-pendulum">
+            <div class="chime-cord"></div>
+            <div class="glass-bell"><div class="brass-clapper"></div></div>
+            <div id="chime-lower" class="chime-lower">
+              <div class="chime-cord short"></div>
+              <div class="washi-strip"><span>清风来</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="zen-bottom-pair">
+          <div class="zen-object">
+            <div class="bowl-stage">
+              <button id="btn-singing-bowl" type="button" class="brass-bowl" aria-label="敲击或长按磨钵">
+                <span class="brass-interior"><span class="serif-label">静心</span></span>
+                <span id="bowl-aura" class="bowl-aura"></span>
+              </button>
+              <div id="bowl-mallet" class="bowl-mallet" aria-hidden="true">
+                <div class="mallet-head"></div><div class="mallet-stick"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="fish-stage" class="zen-object fish-object">
+            <div id="fish-mallet" class="fish-mallet" aria-hidden="true">
+              <div class="fish-mallet-tip"></div><div class="fish-mallet-rod"></div>
+            </div>
+            <button id="btn-wooden-fish" type="button" class="fish-btn" aria-label="敲击木鱼">
+              <svg width="132" height="110" viewBox="0 0 142 118" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <radialGradient id="woodBody" cx="38%" cy="32%" r="68%">
+                    <stop offset="0%" stop-color="#c98e5b"/><stop offset="52%" stop-color="#8b552c"/><stop offset="100%" stop-color="#4e2d15"/>
+                  </radialGradient>
+                </defs>
+                <ellipse cx="71" cy="103" rx="48" ry="8" fill="#000" opacity="0.24"/>
+                <path d="M22 62C22 32 45 16 74 16C104 16 122 35 122 62C122 86 102 98 72 98C42 98 22 86 22 62Z" fill="url(#woodBody)" stroke="#3d220f" stroke-width="2"/>
+                <path d="M32 54C34 34 52 24 74 24C94 24 109 34 113 48" stroke="#f2cfa6" stroke-width="2.2" stroke-linecap="round" opacity="0.32"/>
+                <path d="M68 60H118" stroke="#261306" stroke-width="7.5" stroke-linecap="round"/>
+                <circle cx="64" cy="60" r="8" fill="#261306"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <p class="stage-whisper">点挂钩启微风 · 长按颂钵持续共鸣 · 轻敲木鱼</p>
+    </section>
+
+    <!-- FOCUS 6: POCKET HARDWARE BEAT SYNTH -->
+    <section id="stage-beat" class="stage-panel">
       <div class="synth-deck">
         <div class="synth-top">
-          <button id="btn-cycle-preset" type="button" class="oled-screen" title="点击屏幕切换律动预设">
-            <div class="oled-col">
-              <span class="oled-k">TEMPO</span>
-              <span id="seq-bpm-val" class="oled-v">86 BPM</span>
-            </div>
+          <button id="btn-cycle-preset" type="button" class="oled-screen" title="点击切换预设">
+            <div class="oled-col"><span class="oled-k">TEMPO</span><span id="seq-bpm-val" class="oled-v">86 BPM</span></div>
             <div class="oled-div"></div>
-            <div class="oled-col">
-              <span class="oled-k">PRESET ↻</span>
-              <span id="seq-preset-name" class="oled-v-sm">LO-FI CAFE</span>
-            </div>
+            <div class="oled-col"><span class="oled-k">PRESET ↻</span><span id="seq-preset-name" class="oled-v-sm">LO-FI CAFE</span></div>
           </button>
-
           <div class="synth-btns">
             <button id="btn-seq-play" type="button" class="play-btn">▶</button>
             <button id="btn-seq-random" type="button" class="dark-btn">随机</button>
             <button id="btn-seq-clear" type="button" class="ghost-btn">清</button>
           </div>
         </div>
-
         <div class="seq-scroll">
           <div class="seq-matrix">
-            <div class="seq-row led-row">
-              <span class="track-label">1-16</span>
-              <div id="step-leds" class="step-grid"></div>
-            </div>
+            <div class="seq-row led-row"><span class="track-label">1-16</span><div id="step-leds" class="step-grid"></div></div>
             <div id="seq-tracks" class="seq-tracks"></div>
           </div>
         </div>
       </div>
+      <p class="stage-whisper">点击黑色 OLED 屏幕切换律动预设</p>
     </section>
 
-    <!-- ===================================================== -->
-    <!-- OBJECT 7: TRANSLUCENT LDPE BUBBLE WRAP SHEET ON DESK  -->
-    <!-- ===================================================== -->
-    <section class="desk-item" aria-label="透明气泡膜">
-      <div class="bubble-desk-sheet">
+    <!-- FOCUS 7: FULL-SCREEN BUBBLE WRAP SHEET -->
+    <section id="stage-bubble" class="stage-panel">
+      <div class="bubble-desk-sheet full-bubble-sheet">
         <div id="bubble-grid" class="bubble-grid"></div>
-        <button id="btn-refill-bubbles" type="button" class="bubble-corner-tab">换一张</button>
+        <button id="btn-refill-bubbles" type="button" class="bubble-corner-tab">换一张新的</button>
       </div>
+      <p class="stage-whisper">按住划屏一路连捏 · 捏完自动换新</p>
     </section>
 
-  </main>
+  </div>
   <script src="./app.js"></script>
 </body>
 </html>

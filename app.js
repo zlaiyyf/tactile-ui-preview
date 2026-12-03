@@ -9,6 +9,11 @@
 
   var btnMute = document.getElementById('btn-mute');
   var muteLabel = document.getElementById('mute-label');
+  var btnBackDesk = document.getElementById('btn-back-desk');
+  var deskView = document.getElementById('desk-view');
+  var focusStage = document.getElementById('focus-stage');
+  var stagePanels = Array.prototype.slice.call(document.querySelectorAll('.stage-panel'));
+  var activeObject = null;
 
   function triggerHaptic(type) {
     var level = type || 'light';
@@ -51,15 +56,6 @@
     return audioCtx;
   }
 
-  btnMute.addEventListener('click', function () {
-    muted = !muted;
-    muteLabel.textContent = muted ? '已静音' : '声音开';
-    btnMute.setAttribute('aria-pressed', String(muted));
-    if (muted && sandGain && audioCtx) {
-      sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.04);
-    }
-  });
-
   function playNoiseBurst(ctx, when, freq, q, dur, gainVal, filterType) {
     var src = ctx.createBufferSource();
     src.buffer = noiseBuffer;
@@ -74,16 +70,76 @@
     src.start(when, Math.random() * 0.5, dur + 0.02);
   }
 
+  function playPickupSound(isPutDown) {
+    var ctx = ensureAudio();
+    if (!ctx) return;
+    var now = ctx.currentTime;
+    playNoiseBurst(ctx, now, isPutDown ? 680 : 1150, 2.0, 0.022, 0.14);
+  }
+
+  btnMute.addEventListener('click', function () {
+    muted = !muted;
+    muteLabel.textContent = muted ? '已静音' : '声音开';
+    btnMute.setAttribute('aria-pressed', String(muted));
+    if (muted && sandGain && audioCtx) {
+      sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.04);
+    }
+  });
+
   // =========================================================
-  // 1. CNC MECHANICAL KEYBOARD (ON-BEZEL CONTROLS)
+  // DESK <-> FULL-SCREEN FOCUS TRANSITION CONTROLLER
+  // =========================================================
+  function openObject(id) {
+    activeObject = id;
+    playPickupSound(false);
+    triggerHaptic('light');
+
+    stagePanels.forEach(function (p) {
+      p.classList.toggle('active', p.id === 'stage-' + id);
+    });
+    deskView.classList.add('receded');
+    focusStage.classList.add('open');
+    focusStage.setAttribute('aria-hidden', 'false');
+    btnBackDesk.classList.remove('hidden');
+
+    if (id === 'sand') {
+      // Wait one frame for full-screen flex layout to settle before sizing canvas
+      requestAnimationFrame(function () { requestAnimationFrame(initSand3D); });
+    } else if (id === 'melody') {
+      requestAnimationFrame(resizeRippleCanvas);
+    }
+  }
+
+  function closeToDesk() {
+    if (!activeObject) return;
+    playPickupSound(true);
+    triggerHaptic('light');
+
+    // Cleanly pause continuous sounds when returning to desk
+    endRake();
+    stopBowlRub();
+    if (breezeInt) { clearInterval(breezeInt); breezeInt = null; breezeDot.classList.remove('on'); }
+    if (seqPlaying) stopSeq();
+
+    activeObject = null;
+    focusStage.classList.remove('open');
+    focusStage.setAttribute('aria-hidden', 'true');
+    deskView.classList.remove('receded');
+    btnBackDesk.classList.add('hidden');
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (btn) {
+    btn.addEventListener('click', function () {
+      openObject(btn.getAttribute('data-open'));
+    });
+  });
+  btnBackDesk.addEventListener('click', closeToDesk);
+
+  // =========================================================
+  // 1. CNC MECHANICAL KEYBOARD
   // =========================================================
   var switchOrder = ['mahjong', 'pebble', 'blue', 'rain'];
-  var switchLabels = {
-    mahjong: '麻将音 · 45G',
-    pebble: '石子音 · 42G',
-    blue: '青轴 · 55G',
-    rain: '雨滴音 · 38G'
-  };
+  var switchLabels = { mahjong: '麻将音 · 45G', pebble: '石子音 · 42G', blue: '青轴 · 55G', rain: '雨滴音 · 38G' };
   var themeOrder = ['retro', 'carbon', 'matcha', 'brass'];
   var kcThemes = {
     retro: {
@@ -124,17 +180,11 @@
     { label: '08', sub: 'C', type: 'normal' }, { label: 'RET', sub: 'V', type: 'accent' },
     { label: 'SPACE · 6.25U', sub: '卫星轴', type: 'space' }
   ];
-
-  var swIdx = 0, thIdx = 0;
-  var currentSwitch = switchOrder[0], currentKcTheme = themeOrder[0];
+  var swIdx = 0, thIdx = 0, currentSwitch = 'mahjong', currentKcTheme = 'retro';
 
   function playKeyDown(type, isSpace) {
-    var ctx = ensureAudio();
-    if (!ctx) return;
-    var now = ctx.currentTime;
-    var jitter = 0.94 + Math.random() * 0.12;
-    var sp = isSpace ? 0.78 : 1.0;
-
+    var ctx = ensureAudio(); if (!ctx) return;
+    var now = ctx.currentTime, jitter = 0.94 + Math.random() * 0.12, sp = isSpace ? 0.78 : 1.0;
     if (type === 'mahjong') {
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'triangle'; o.frequency.setValueAtTime(168 * jitter * sp, now); o.frequency.exponentialRampToValueAtTime(62 * sp, now + 0.055);
@@ -165,145 +215,98 @@
       playNoiseBurst(ctx, now, 1750 * jitter, 3.0, 0.016, 0.14);
     }
   }
-
   function playKeyUp(type, isSpace) {
-    var ctx = ensureAudio();
-    if (!ctx) return;
-    var now = ctx.currentTime;
-    var sp = isSpace ? 0.85 : 1.0;
+    var ctx = ensureAudio(); if (!ctx) return;
+    var now = ctx.currentTime, sp = isSpace ? 0.85 : 1.0;
     playNoiseBurst(ctx, now, (type === 'blue' ? 2800 : 1900) * sp, 2.6, 0.014, 0.11);
     if (isSpace) playNoiseBurst(ctx, now + 0.004, 720, 2.0, 0.018, 0.09);
   }
 
-  var keycapGrid = document.getElementById('keycap-grid');
-  var kbChassis = document.getElementById('kb-chassis');
-  var kbSwitchLabel = document.getElementById('kb-switch-label');
-  var kbThemeLabel = document.getElementById('kb-theme-label');
-  var kbThemeSwatch = document.getElementById('kb-theme-swatch');
+  var keycapGrid = document.getElementById('keycap-grid'), kbChassis = document.getElementById('kb-chassis');
+  var kbSwitchLabel = document.getElementById('kb-switch-label'), kbThemeLabel = document.getElementById('kb-theme-label'), kbThemeSwatch = document.getElementById('kb-theme-swatch');
   var kbSliding = false, activeSlideKey = null;
 
   function pressKeyEl(btn) {
     if (!btn || btn.classList.contains('pressed')) return;
     var isSpace = btn.getAttribute('data-space') === '1';
-    btn.classList.add('pressed');
-    btn.parentElement.classList.add('lit');
+    btn.classList.add('pressed'); btn.parentElement.classList.add('lit');
     playKeyDown(currentSwitch, isSpace);
     triggerHaptic(isSpace ? 'heavy' : currentSwitch === 'rain' ? 'light' : 'medium');
   }
   function releaseKeyEl(btn) {
     if (!btn || !btn.classList.contains('pressed')) return;
     var isSpace = btn.getAttribute('data-space') === '1';
-    btn.classList.remove('pressed');
-    btn.parentElement.classList.remove('lit');
+    btn.classList.remove('pressed'); btn.parentElement.classList.remove('lit');
     playKeyUp(currentSwitch, isSpace);
   }
-
   function renderKeycaps() {
     var theme = kcThemes[currentKcTheme];
     kbChassis.style.background = theme.chassis;
-    kbSwitchLabel.style.color = theme.badge;
-    kbThemeLabel.style.color = theme.badge;
-    kbSwitchLabel.textContent = switchLabels[currentSwitch];
-    kbThemeLabel.textContent = theme.name;
+    kbSwitchLabel.style.color = theme.badge; kbThemeLabel.style.color = theme.badge;
+    kbSwitchLabel.textContent = switchLabels[currentSwitch]; kbThemeLabel.textContent = theme.name;
     kbThemeSwatch.style.background = theme.swatch;
-
     keycapGrid.innerHTML = '';
     keyLayout.forEach(function (k) {
       var isSpace = k.type === 'space';
       var pal = k.type === 'accent' ? theme.accent : k.type === 'mod' ? theme.mod : theme.normal;
-      var slot = document.createElement('div');
-      slot.className = 'key-slot' + (isSpace ? ' space-slot' : '');
-      var btn = document.createElement('button');
-      btn.type = 'button'; btn.className = 'pbt-key';
-      btn.setAttribute('data-space', isSpace ? '1' : '0');
-      btn.style.background = pal.skirt;
-      var dish = document.createElement('div');
-      dish.className = 'pbt-dish'; dish.style.background = pal.dish; dish.style.color = pal.fg;
+      var slot = document.createElement('div'); slot.className = 'key-slot' + (isSpace ? ' space-slot' : '');
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'pbt-key';
+      btn.setAttribute('data-space', isSpace ? '1' : '0'); btn.style.background = pal.skirt;
+      var dish = document.createElement('div'); dish.className = 'pbt-dish'; dish.style.background = pal.dish; dish.style.color = pal.fg;
       dish.innerHTML = '<span class="k-main">' + k.label + '</span><span class="k-sub">' + k.sub + '</span>';
       btn.appendChild(dish); slot.appendChild(btn); keycapGrid.appendChild(slot);
     });
   }
-
   document.getElementById('btn-cycle-switch').addEventListener('click', function () {
-    swIdx = (swIdx + 1) % switchOrder.length;
-    currentSwitch = switchOrder[swIdx];
+    swIdx = (swIdx + 1) % switchOrder.length; currentSwitch = switchOrder[swIdx];
     kbSwitchLabel.textContent = switchLabels[currentSwitch];
-    playKeyDown(currentSwitch, false);
-    setTimeout(function () { playKeyUp(currentSwitch, false); }, 90);
+    playKeyDown(currentSwitch, false); setTimeout(function () { playKeyUp(currentSwitch, false); }, 90);
     triggerHaptic('light');
   });
   document.getElementById('btn-cycle-theme').addEventListener('click', function () {
-    thIdx = (thIdx + 1) % themeOrder.length;
-    currentKcTheme = themeOrder[thIdx];
-    renderKeycaps();
-    playDetentClick();
-    triggerHaptic('light');
+    thIdx = (thIdx + 1) % themeOrder.length; currentKcTheme = themeOrder[thIdx];
+    renderKeycaps(); playDetentClick(); triggerHaptic('light');
   });
-
   keycapGrid.addEventListener('pointerdown', function (e) {
-    var btn = e.target.closest ? e.target.closest('.pbt-key') : null;
-    if (!btn) return;
+    var btn = e.target.closest ? e.target.closest('.pbt-key') : null; if (!btn) return;
     e.preventDefault(); kbSliding = true; activeSlideKey = btn; pressKeyEl(btn);
   });
   keycapGrid.addEventListener('pointermove', function (e) {
     if (!kbSliding) return;
     var el = document.elementFromPoint(e.clientX, e.clientY);
     var btn = el && el.closest ? el.closest('.pbt-key') : null;
-    if (btn !== activeSlideKey) {
-      if (activeSlideKey) releaseKeyEl(activeSlideKey);
-      activeSlideKey = btn;
-      if (btn) pressKeyEl(btn);
-    }
+    if (btn !== activeSlideKey) { if (activeSlideKey) releaseKeyEl(activeSlideKey); activeSlideKey = btn; if (btn) pressKeyEl(btn); }
   });
   function stopKbSlide() { kbSliding = false; if (activeSlideKey) { releaseKeyEl(activeSlideKey); activeSlideKey = null; } }
-  window.addEventListener('pointerup', stopKbSlide);
-  window.addEventListener('pointercancel', stopKbSlide);
+  window.addEventListener('pointerup', stopKbSlide); window.addEventListener('pointercancel', stopKbSlide);
   renderKeycaps();
 
   // =========================================================
-  // 2. INDUSTRIAL METAL CONSOLE (TOGGLES + DIAL + SHUTTERS)
+  // 2. INDUSTRIAL METAL CONSOLE
   // =========================================================
   function playToggleSnap(isOn) {
-    var ctx = ensureAudio();
-    if (!ctx) return;
+    var ctx = ensureAudio(); if (!ctx) return;
     var now = ctx.currentTime;
     playNoiseBurst(ctx, now, isOn ? 2900 : 2100, 3.6, 0.012, 0.34);
     playNoiseBurst(ctx, now + 0.019, isOn ? 1250 : 880, 2.2, 0.024, 0.34);
     var thump = ctx.createOscillator(), tg = ctx.createGain();
-    thump.type = 'triangle';
-    thump.frequency.setValueAtTime(isOn ? 210 : 165, now + 0.019);
-    thump.frequency.exponentialRampToValueAtTime(70, now + 0.052);
-    tg.gain.setValueAtTime(0.24, now + 0.019);
-    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.056);
-    thump.connect(tg).connect(masterOut);
-    thump.start(now + 0.019); thump.stop(now + 0.06);
+    thump.type = 'triangle'; thump.frequency.setValueAtTime(isOn ? 210 : 165, now + 0.019); thump.frequency.exponentialRampToValueAtTime(70, now + 0.052);
+    tg.gain.setValueAtTime(0.24, now + 0.019); tg.gain.exponentialRampToValueAtTime(0.001, now + 0.056);
+    thump.connect(tg).connect(masterOut); thump.start(now + 0.019); thump.stop(now + 0.06);
   }
-
   Array.prototype.forEach.call(document.querySelectorAll('.chrome-toggle'), function (sw) {
     var startY = 0, toggled = false;
     function setToggle(val) {
       if ((sw.getAttribute('data-on') === 'true') === val) return;
       sw.setAttribute('data-on', String(val));
       sw.parentElement.querySelector('.jewel-led').classList.toggle('on', val);
-      playToggleSnap(val);
-      triggerHaptic('heavy');
+      playToggleSnap(val); triggerHaptic('heavy');
     }
-    sw.addEventListener('pointerdown', function (e) {
-      e.preventDefault(); startY = e.clientY; toggled = false;
-      if (sw.setPointerCapture) sw.setPointerCapture(e.pointerId);
-    });
-    sw.addEventListener('pointermove', function (e) {
-      if (toggled) return;
-      var dy = e.clientY - startY;
-      if (dy < -12) { setToggle(true); toggled = true; }
-      else if (dy > 12) { setToggle(false); toggled = true; }
-    });
-    sw.addEventListener('pointerup', function () {
-      if (!toggled) setToggle(sw.getAttribute('data-on') !== 'true');
-    });
+    sw.addEventListener('pointerdown', function (e) { e.preventDefault(); startY = e.clientY; toggled = false; if (sw.setPointerCapture) sw.setPointerCapture(e.pointerId); });
+    sw.addEventListener('pointermove', function (e) { if (toggled) return; var dy = e.clientY - startY; if (dy < -12) { setToggle(true); toggled = true; } else if (dy > 12) { setToggle(false); toggled = true; } });
+    sw.addEventListener('pointerup', function () { if (!toggled) setToggle(sw.getAttribute('data-on') !== 'true'); });
   });
 
-  // 24-Tick Bezel + Dual-Mode Inertial Rotary Encoder
   var dialTicksEl = document.getElementById('dial-ticks');
   for (var tIdx = 0; tIdx < 24; tIdx++) {
     var tk = document.createElement('span');
@@ -311,15 +314,11 @@
     tk.style.transform = 'rotate(' + (tIdx * 15) + 'deg)';
     dialTicksEl.appendChild(tk);
   }
-  var rotaryKnob = document.getElementById('rotary-knob');
-  var rotaryIndicator = document.getElementById('rotary-indicator');
-  var dialStepEl = document.getElementById('dial-step');
-  var dialTargetDeg = 0, dialCurrentDeg = 0, dialStep = 0;
-  var draggingDial = false, lastDialX = 0, lastDialY = 0;
+  var rotaryKnob = document.getElementById('rotary-knob'), rotaryIndicator = document.getElementById('rotary-indicator'), dialStepEl = document.getElementById('dial-step');
+  var dialTargetDeg = 0, dialCurrentDeg = 0, dialStep = 0, draggingDial = false, lastDialX = 0, lastDialY = 0;
 
   function playDetentClick() {
-    var ctx = ensureAudio();
-    if (!ctx) return;
+    var ctx = ensureAudio(); if (!ctx) return;
     var now = ctx.currentTime;
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(3600 + Math.random() * 280, now); o.frequency.exponentialRampToValueAtTime(1400, now + 0.008);
@@ -334,204 +333,61 @@
       dialStep = newStep;
       var display = ((dialStep % 24) + 24) % 24;
       dialStepEl.textContent = 'STEP ' + (display < 10 ? '0' : '') + display;
-      playDetentClick();
-      triggerHaptic('light');
+      playDetentClick(); triggerHaptic('light');
     }
   }
-  rotaryKnob.addEventListener('pointerdown', function (e) {
-    e.preventDefault(); draggingDial = true; lastDialX = e.clientX; lastDialY = e.clientY;
-    if (rotaryKnob.setPointerCapture) rotaryKnob.setPointerCapture(e.pointerId);
-  });
+  rotaryKnob.addEventListener('pointerdown', function (e) { e.preventDefault(); draggingDial = true; lastDialX = e.clientX; lastDialY = e.clientY; if (rotaryKnob.setPointerCapture) rotaryKnob.setPointerCapture(e.pointerId); });
   rotaryKnob.addEventListener('pointermove', function (e) {
     if (!draggingDial) return;
-    var r = rotaryKnob.getBoundingClientRect();
-    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var r = rotaryKnob.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     var dist = Math.sqrt((e.clientX - cx) * (e.clientX - cx) + (e.clientY - cy) * (e.clientY - cy));
-    var dx = e.clientX - lastDialX, dy = e.clientY - lastDialY;
-    lastDialX = e.clientX; lastDialY = e.clientY;
+    var dx = e.clientX - lastDialX, dy = e.clientY - lastDialY; lastDialX = e.clientX; lastDialY = e.clientY;
     if (dist > 22) {
       var prevA = Math.atan2((e.clientY - dy) - cy, (e.clientX - dx) - cx) * (180 / Math.PI);
       var currA = Math.atan2(e.clientY - cy, e.clientX - cx) * (180 / Math.PI);
-      var diff = currA - prevA;
-      if (diff > 180) diff -= 360;
-      if (diff < -180) diff += 360;
+      var diff = currA - prevA; if (diff > 180) diff -= 360; if (diff < -180) diff += 360;
       advanceDial(diff);
-    } else {
-      advanceDial((dx - dy) * 1.4);
-    }
+    } else { advanceDial((dx - dy) * 1.4); }
   });
   function releaseDial() { if (!draggingDial) return; draggingDial = false; dialTargetDeg = Math.round(dialTargetDeg / 15) * 15; }
-  rotaryKnob.addEventListener('pointerup', releaseDial);
-  rotaryKnob.addEventListener('pointercancel', releaseDial);
-  rotaryKnob.addEventListener('wheel', function (e) { e.preventDefault(); advanceDial(e.deltaY > 0 ? 15 : -15); }, { passive: false });
+  rotaryKnob.addEventListener('pointerup', releaseDial); rotaryKnob.addEventListener('pointercancel', releaseDial);
 
-  // Dual Two-Stage Mechanical Shutters
   var expCount = 0, shutterCountEl = document.getElementById('shutter-count');
   function bindShutter(btn, isRed) {
     btn.addEventListener('pointerdown', function (e) {
       e.preventDefault(); btn.classList.add('pressed');
-      if (isRed) {
-        expCount += 1;
-        var s = String(expCount); while (s.length < 3) s = '0' + s;
-        shutterCountEl.textContent = s;
-      } else { expCount = 0; shutterCountEl.textContent = '000'; }
+      if (isRed) { expCount += 1; var s = String(expCount); while (s.length < 3) s = '0' + s; shutterCountEl.textContent = s; }
+      else { expCount = 0; shutterCountEl.textContent = '000'; }
       var ctx = ensureAudio();
-      if (ctx) {
-        var now = ctx.currentTime;
-        playNoiseBurst(ctx, now, isRed ? 3000 : 1900, 2.5, 0.014, 0.34);
-        playNoiseBurst(ctx, now + 0.026, isRed ? 1350 : 920, 1.7, 0.028, 0.36);
-      }
+      if (ctx) { var now = ctx.currentTime; playNoiseBurst(ctx, now, isRed ? 3000 : 1900, 2.5, 0.014, 0.34); playNoiseBurst(ctx, now + 0.026, isRed ? 1350 : 920, 1.7, 0.028, 0.36); }
       triggerHaptic(isRed ? 'heavy' : 'medium');
     });
-    function rel() {
-      if (!btn.classList.contains('pressed')) return;
-      btn.classList.remove('pressed');
-      var ctx = ensureAudio();
-      if (ctx) playNoiseBurst(ctx, ctx.currentTime, 2400, 3.0, 0.012, 0.12);
-    }
+    function rel() { if (!btn.classList.contains('pressed')) return; btn.classList.remove('pressed'); var ctx = ensureAudio(); if (ctx) playNoiseBurst(ctx, ctx.currentTime, 2400, 3.0, 0.012, 0.12); }
     btn.addEventListener('pointerup', rel); btn.addEventListener('pointerleave', rel); btn.addEventListener('pointercancel', rel);
   }
   bindShutter(document.getElementById('btn-shutter-red'), true);
   bindShutter(document.getElementById('btn-shutter-brass'), false);
 
   // =========================================================
-  // 3. ZEN ACOUSTIC TRIO (CHIME + BOWL + WOODEN FISH)
+  // 3. FULL-SCREEN 3D ZEN SAND GARDEN
   // =========================================================
-  var chimeEl = document.getElementById('chime-pendulum');
-  var chimeLowerEl = document.getElementById('chime-lower');
-  var chimeFreqs = [1318.51, 1567.98, 1760.0, 2093.0, 2349.32];
-  var bellAngle = 0, bellVel = 0, stripAngle = 0, stripVel = 0, breezeInt = null;
-
-  function ringGlassChime(dir) {
-    var ctx = ensureAudio();
-    if (ctx) {
-      var now = ctx.currentTime;
-      var base = chimeFreqs[Math.floor(Math.random() * chimeFreqs.length)];
-      playNoiseBurst(ctx, now, 5200, 3.0, 0.008, 0.08);
-      [[1, 0.14, 2.1], [2.756, 0.055, 0.9], [5.4, 0.02, 0.45]].forEach(function (m) {
-        var o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'sine'; o.frequency.setValueAtTime(base * m[0], now);
-        g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(m[1], now + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, now + m[2]);
-        o.connect(g).connect(masterOut); g.connect(echoSend); o.start(now); o.stop(now + m[2] + 0.05);
-      });
-    }
-    var sign = dir || (Math.random() > 0.5 ? 1 : -1);
-    bellVel += sign * (1.5 + Math.random() * 0.8);
-    stripVel += sign * (2.6 + Math.random() * 1.2);
-  }
-  chimeEl.addEventListener('pointerdown', function (e) { e.preventDefault(); ringGlassChime(); triggerHaptic('light'); });
-
-  var breezeDot = document.getElementById('breeze-dot');
-  document.getElementById('btn-auto-breeze').addEventListener('click', function () {
-    if (breezeInt) { clearInterval(breezeInt); breezeInt = null; breezeDot.classList.remove('on'); }
-    else { ringGlassChime(1); breezeInt = setInterval(function () { ringGlassChime(); }, 2600); breezeDot.classList.add('on'); }
-    triggerHaptic('light');
-  });
-
-  // Singing Bowl + Mallet + Long-Press Rub
-  var btnBowl = document.getElementById('btn-singing-bowl');
-  var bowlAura = document.getElementById('bowl-aura');
-  var bowlMallet = document.getElementById('bowl-mallet');
-  var rubOscs = null, rubGain = null, rubTimer = null;
-
-  function strikeBowl() {
-    bowlMallet.classList.add('striking'); btnBowl.classList.add('struck');
-    setTimeout(function () { bowlMallet.classList.remove('striking'); btnBowl.classList.remove('struck'); }, 110);
-    var ctx = ensureAudio();
-    if (ctx) {
-      var now = ctx.currentTime;
-      playNoiseBurst(ctx, now, 280, 1.5, 0.025, 0.16);
-      [[216, 0.22, 4.8], [217.6, 0.16, 4.4], [432, 0.12, 3.6], [434.2, 0.09, 3.2], [595.5, 0.05, 2.2]].forEach(function (cfg) {
-        var o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'sine'; o.frequency.setValueAtTime(cfg[0], now);
-        g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(cfg[1], now + 0.045); g.gain.exponentialRampToValueAtTime(0.0006, now + cfg[2]);
-        o.connect(g).connect(masterOut); g.connect(echoSend); o.start(now); o.stop(now + cfg[2] + 0.1);
-      });
-    }
-    if (bowlAura.animate) {
-      bowlAura.animate([{ opacity: 0.85, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 1650, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
-    }
-  }
-  function startBowlRub() {
-    var ctx = ensureAudio();
-    if (!ctx || rubOscs) return;
-    var now = ctx.currentTime;
-    rubGain = ctx.createGain(); rubGain.gain.setValueAtTime(0.001, now); rubGain.gain.linearRampToValueAtTime(0.18, now + 0.9);
-    rubGain.connect(masterOut); rubGain.connect(echoSend);
-    rubOscs = [432, 434.5, 648].map(function (fr) {
-      var o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(fr, now);
-      o.connect(rubGain); o.start(now); return o;
-    });
-  }
-  function stopBowlRub() {
-    if (rubTimer) { clearTimeout(rubTimer); rubTimer = null; }
-    if (rubGain && audioCtx) {
-      var now = audioCtx.currentTime;
-      rubGain.gain.cancelScheduledValues(now); rubGain.gain.setTargetAtTime(0.0001, now, 0.35);
-      var old = rubOscs; setTimeout(function () { if (old) old.forEach(function (o) { try { o.stop(); } catch (e) {} }); }, 1400);
-      rubOscs = null; rubGain = null;
-    }
-  }
-  btnBowl.addEventListener('pointerdown', function (e) { e.preventDefault(); strikeBowl(); triggerHaptic('medium'); rubTimer = setTimeout(startBowlRub, 260); });
-  window.addEventListener('pointerup', stopBowlRub); window.addEventListener('pointercancel', stopBowlRub);
-
-  // Camphor Wooden Fish
-  var meritWords = ['心静 +1', '功德 +1', '好运 +1'];
-  var fishStage = document.getElementById('fish-stage');
-  var fishBtn = document.getElementById('btn-wooden-fish');
-  var fishMallet = document.getElementById('fish-mallet');
-
-  fishBtn.addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    fishMallet.classList.add('striking'); fishBtn.classList.add('struck');
-    setTimeout(function () { fishMallet.classList.remove('striking'); fishBtn.classList.remove('struck'); }, 95);
-    triggerHaptic('medium');
-    var ctx = ensureAudio();
-    if (ctx) {
-      var now = ctx.currentTime;
-      playNoiseBurst(ctx, now, 1350, 3.2, 0.012, 0.32);
-      [[435, 0.42, 0.11], [1160, 0.18, 0.048]].forEach(function (cfg) {
-        var o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'sine'; o.frequency.setValueAtTime(cfg[0] * (0.98 + Math.random() * 0.04), now);
-        o.frequency.exponentialRampToValueAtTime(cfg[0] * 0.68, now + cfg[2]);
-        g.gain.setValueAtTime(cfg[1], now); g.gain.exponentialRampToValueAtTime(0.001, now + cfg[2]);
-        o.connect(g).connect(masterOut); o.start(now); o.stop(now + cfg[2] + 0.02);
-      });
-    }
-    var sp = document.createElement('span');
-    sp.className = 'float-word';
-    sp.textContent = meritWords[Math.floor(Math.random() * meritWords.length)];
-    fishStage.appendChild(sp);
-    setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 920);
-  });
-
-  // =========================================================
-  // 4. HINOKI ZEN SAND TRAY (3D NORMAL-LIT HEIGHTFIELD)
-  // =========================================================
-  var sandCanvas = document.getElementById('sand-canvas');
-  var sandCtx = sandCanvas.getContext('2d');
+  var sandCanvas = document.getElementById('sand-canvas'), sandCtx = sandCanvas.getContext('2d');
   var sandSweeper = document.getElementById('sand-sweeper');
-  var sandInit = false, sw = 0, sh = 0;
-  var heightMap = null, grainMap = null, imgData = null;
+  var sandInit = false, sw = 0, sh = 0, heightMap = null, grainMap = null, imgData = null;
   var rakeMode = '5', raking = false, lastPt = null, stones = [];
   var sandSrc = null, sandFilter = null, sandGain = null, sandSpeedDecayTimer = null;
 
   function resetHeightField() {
     for (var y = 0; y < sh; y++) {
       var wave = Math.sin(y * 0.42) * 0.22;
-      for (var x = 0; x < sw; x++) {
-        var idx = y * sw + x;
-        heightMap[idx] = wave + (grainMap[idx] - 0.5) * 0.25;
-      }
+      for (var x = 0; x < sw; x++) { heightMap[y * sw + x] = wave + (grainMap[y * sw + x] - 0.5) * 0.25; }
     }
     renderHeightFieldRegion(0, 0, sw - 1, sh - 1);
   }
-
   function renderHeightFieldRegion(x0, y0, x1, y1) {
     var minX = Math.max(1, Math.floor(x0)), minY = Math.max(1, Math.floor(y0));
     var maxX = Math.min(sw - 2, Math.ceil(x1)), maxY = Math.min(sh - 2, Math.ceil(y1));
-    var d = imgData.data, baseR = 224, baseG = 214, baseB = 196;
-    var lx = -0.62, ly = -0.68, lz = 0.39;
+    var d = imgData.data, baseR = 224, baseG = 214, baseB = 196, lx = -0.62, ly = -0.68, lz = 0.39;
     for (var y = minY; y <= maxY; y++) {
       var row = y * sw;
       for (var x = minX; x <= maxX; x++) {
@@ -551,8 +407,7 @@
     }
     sandCtx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
     stones.forEach(function (s) {
-      sandCtx.save();
-      sandCtx.translate(s.x, s.y); sandCtx.rotate(s.rot);
+      sandCtx.save(); sandCtx.translate(s.x, s.y); sandCtx.rotate(s.rot);
       sandCtx.beginPath(); sandCtx.ellipse(5, 6, s.r * 1.08, s.r * 0.82, 0, 0, Math.PI * 2);
       sandCtx.fillStyle = 'rgba(42, 34, 24, 0.42)'; sandCtx.fill();
       sandCtx.beginPath();
@@ -571,39 +426,29 @@
       sandCtx.restore();
     });
   }
-
   function carveStoneRipples(cx, cy, r) {
-    var maxR = r + 32;
-    var minX = Math.max(2, Math.floor(cx - maxR)), maxX = Math.min(sw - 3, Math.ceil(cx + maxR));
+    var maxR = r + 34, minX = Math.max(2, Math.floor(cx - maxR)), maxX = Math.min(sw - 3, Math.ceil(cx + maxR));
     var minY = Math.max(2, Math.floor(cy - maxR)), maxY = Math.min(sh - 3, Math.ceil(cy + maxR));
     for (var y = minY; y <= maxY; y++) {
       for (var x = minX; x <= maxX; x++) {
         var dist = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) * 1.32);
-        if (dist > r * 0.85 && dist < maxR) {
-          var fade = 1 - (dist - r * 0.85) / (maxR - r * 0.85);
-          heightMap[y * sw + x] = Math.sin((dist - r) * 0.74) * 1.5 * fade;
-        }
+        if (dist > r * 0.85 && dist < maxR) { heightMap[y * sw + x] = Math.sin((dist - r) * 0.74) * 1.5 * (1 - (dist - r * 0.85) / (maxR - r * 0.85)); }
       }
     }
     renderHeightFieldRegion(minX - 2, minY - 2, maxX + 2, maxY + 2);
   }
-
   function stampRakeSegment(p1, p2) {
-    var dx = p2.x - p1.x, dy = p2.y - p1.y, dist = Math.sqrt(dx * dx + dy * dy);
-    if (dist < 1) return 0;
-    var nx = -dy / dist, ny = dx / dist;
-    var tines = rakeMode === '3' ? 3 : 5, spacing = rakeMode === '3' ? 12 : 7.5, radius = rakeMode === '3' ? 5.5 : 3.6;
+    var dx = p2.x - p1.x, dy = p2.y - p1.y, dist = Math.sqrt(dx * dx + dy * dy); if (dist < 1) return 0;
+    var nx = -dy / dist, ny = dx / dist, tines = rakeMode === '3' ? 3 : 5, spacing = rakeMode === '3' ? 12 : 7.5, radius = rakeMode === '3' ? 5.5 : 3.6;
     var half = ((tines - 1) * spacing) / 2, steps = Math.ceil(dist / 2);
     var bMinX = sw, bMinY = sh, bMaxX = 0, bMaxY = 0;
-
     for (var s = 0; s <= steps; s++) {
       var t = s / steps, cx = p1.x + dx * t, cy = p1.y + dy * t;
       for (var i = 0; i < tines; i++) {
         var off = i * spacing - half, tx = cx + nx * off, ty = cy + ny * off, radInt = Math.ceil(radius + 2);
         var xStart = Math.max(2, Math.floor(tx - radInt)), xEnd = Math.min(sw - 3, Math.ceil(tx + radInt));
         var yStart = Math.max(2, Math.floor(ty - radInt)), yEnd = Math.min(sh - 3, Math.ceil(ty + radInt));
-        if (xStart < bMinX) bMinX = xStart; if (yStart < bMinY) bMinY = yStart;
-        if (xEnd > bMaxX) bMaxX = xEnd; if (yEnd > bMaxY) bMaxY = yEnd;
+        if (xStart < bMinX) bMinX = xStart; if (yStart < bMinY) bMinY = yStart; if (xEnd > bMaxX) bMaxX = xEnd; if (yEnd > bMaxY) bMaxY = yEnd;
         for (var y = yStart; y <= yEnd; y++) {
           var row = y * sw;
           for (var x = xStart; x <= xEnd; x++) {
@@ -611,8 +456,7 @@
             if (d < radius + 1.8) {
               var u = d / radius;
               var target = u < 0.72 ? -1.68 * Math.cos(u * Math.PI * 0.69) : 0.98 * Math.sin(((u - 0.72) / 0.55) * Math.PI);
-              var idx = row + x;
-              heightMap[idx] = heightMap[idx] * 0.42 + target * 0.58;
+              heightMap[row + x] = heightMap[row + x] * 0.42 + target * 0.58;
             }
           }
         }
@@ -621,10 +465,8 @@
     renderHeightFieldRegion(bMinX - 2, bMinY - 2, bMaxX + 2, bMaxY + 2);
     return dist;
   }
-
   function updateSandVelocityAudio(speed) {
-    var ctx = ensureAudio();
-    if (!ctx) return;
+    var ctx = ensureAudio(); if (!ctx) return;
     if (!sandSrc) {
       sandSrc = ctx.createBufferSource(); sandSrc.buffer = noiseBuffer; sandSrc.loop = true;
       sandFilter = ctx.createBiquadFilter(); sandFilter.type = 'bandpass'; sandFilter.frequency.value = 2400; sandFilter.Q.value = 1.1;
@@ -635,11 +477,8 @@
     sandGain.gain.setTargetAtTime(0.0001 + norm * 0.095, ctx.currentTime, 0.025);
     sandFilter.frequency.setTargetAtTime(1900 + norm * 1700, ctx.currentTime, 0.03);
     if (sandSpeedDecayTimer) clearTimeout(sandSpeedDecayTimer);
-    sandSpeedDecayTimer = setTimeout(function () {
-      if (sandGain && audioCtx) sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.035);
-    }, 55);
+    sandSpeedDecayTimer = setTimeout(function () { if (sandGain && audioCtx) sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.035); }, 55);
   }
-
   function initSand3D() {
     if (sandInit) return;
     sw = sandCanvas.offsetWidth; sh = sandCanvas.offsetHeight;
@@ -648,42 +487,22 @@
     heightMap = new Float32Array(sw * sh); grainMap = new Float32Array(sw * sh);
     for (var i = 0; i < sw * sh; i++) grainMap[i] = Math.random();
     imgData = sandCtx.createImageData(sw, sh);
-    stones = [
-      { x: sw * 0.3, y: sh * 0.45, r: 20, rot: -0.2, seed: 1.2 },
-      { x: sw * 0.7, y: sh * 0.62, r: 15, rot: 0.35, seed: 3.4 }
-    ];
-    sandInit = true;
-    resetHeightField();
+    stones = [{ x: sw * 0.32, y: sh * 0.38, r: 22, rot: -0.2, seed: 1.2 }, { x: sw * 0.68, y: sh * 0.64, r: 17, rot: 0.35, seed: 3.4 }];
+    sandInit = true; resetHeightField();
     stones.forEach(function (s) { carveStoneRipples(s.x, s.y, s.r); });
   }
-  requestAnimationFrame(initSand3D);
-
-  function sandPt(e) {
-    var r = sandCanvas.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * (sw / r.width), y: (e.clientY - r.top) * (sh / r.height) };
-  }
+  function sandPt(e) { var r = sandCanvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * (sw / r.width), y: (e.clientY - r.top) * (sh / r.height) }; }
   sandCanvas.addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    var pt = sandPt(e);
+    e.preventDefault(); var pt = sandPt(e);
     if (rakeMode === 'stone') {
-      var s = { x: pt.x, y: pt.y, r: 14 + Math.random() * 10, rot: (Math.random() - 0.5) * 0.8, seed: Math.random() * 6 };
-      stones.push(s); carveStoneRipples(s.x, s.y, s.r); playKeyDown('pebble', true); triggerHaptic('medium');
-      return;
+      var s = { x: pt.x, y: pt.y, r: 15 + Math.random() * 11, rot: (Math.random() - 0.5) * 0.8, seed: Math.random() * 6 };
+      stones.push(s); carveStoneRipples(s.x, s.y, s.r); playKeyDown('pebble', true); triggerHaptic('medium'); return;
     }
-    raking = true; lastPt = pt;
-    if (sandCanvas.setPointerCapture) sandCanvas.setPointerCapture(e.pointerId);
-    triggerHaptic('light');
+    raking = true; lastPt = pt; if (sandCanvas.setPointerCapture) sandCanvas.setPointerCapture(e.pointerId); triggerHaptic('light');
   });
-  sandCanvas.addEventListener('pointermove', function (e) {
-    if (!raking || !lastPt) return;
-    var pt = sandPt(e);
-    var dist = stampRakeSegment(lastPt, pt);
-    if (dist > 0) updateSandVelocityAudio(dist);
-    lastPt = pt;
-  });
+  sandCanvas.addEventListener('pointermove', function (e) { if (!raking || !lastPt) return; var pt = sandPt(e); var dist = stampRakeSegment(lastPt, pt); if (dist > 0) updateSandVelocityAudio(dist); lastPt = pt; });
   function endRake() { raking = false; lastPt = null; if (sandGain && audioCtx) sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.035); }
   sandCanvas.addEventListener('pointerup', endRake); sandCanvas.addEventListener('pointercancel', endRake);
-
   Array.prototype.forEach.call(document.querySelectorAll('[data-rake]'), function (btn) {
     btn.addEventListener('click', function () {
       rakeMode = btn.getAttribute('data-rake');
@@ -691,21 +510,15 @@
       triggerHaptic('light');
     });
   });
-
   var sweeping = false;
   document.getElementById('btn-smooth-sand').addEventListener('click', function () {
     if (sweeping || !sandInit) return;
     sweeping = true; stones = []; triggerHaptic('medium');
-    var ctx = ensureAudio();
-    if (ctx) playNoiseBurst(ctx, ctx.currentTime, 1500, 0.7, 0.45, 0.14);
+    var ctx = ensureAudio(); if (ctx) playNoiseBurst(ctx, ctx.currentTime, 1500, 0.7, 0.45, 0.14);
     var sweepX = 0; sandSweeper.style.opacity = '1';
     function stepSweep() {
-      var prevX = sweepX;
-      sweepX = Math.min(sw, sweepX + Math.max(8, Math.ceil(sw / 22)));
-      for (var y = 0; y < sh; y++) {
-        var wave = Math.sin(y * 0.42) * 0.22;
-        for (var x = prevX; x < sweepX; x++) { heightMap[y * sw + x] = wave + (grainMap[y * sw + x] - 0.5) * 0.25; }
-      }
+      var prevX = sweepX; sweepX = Math.min(sw, sweepX + Math.max(8, Math.ceil(sw / 22)));
+      for (var y = 0; y < sh; y++) { var wave = Math.sin(y * 0.42) * 0.22; for (var x = prevX; x < sweepX; x++) heightMap[y * sw + x] = wave + (grainMap[y * sw + x] - 0.5) * 0.25; }
       renderHeightFieldRegion(Math.max(1, prevX - 2), 1, Math.min(sw - 2, sweepX + 2), sh - 2);
       sandSweeper.style.left = ((sweepX / sw) * 100) + '%';
       if (sweepX < sw) requestAnimationFrame(stepSweep);
@@ -715,49 +528,31 @@
   });
 
   // =========================================================
-  // 5. HANDPAN & WALNUT KALIMBA (PLAQUE CONTROLS)
+  // 4. HANDPAN & WALNUT KALIMBA
   // =========================================================
-  var scaleOrder = ['major', 'sakura', 'deep'];
-  var scaleNames = { major: '治愈大调', sakura: '樱吹雪', deep: '深海冥想' };
+  var scaleOrder = ['major', 'sakura', 'deep'], scaleNames = { major: '治愈大调', sakura: '樱吹雪', deep: '深海冥想' };
   var scales = {
-    major: [
-      { name: 'D3', freq: 146.83 }, { name: 'A3', freq: 220.0 }, { name: 'B3', freq: 246.94 },
-      { name: 'D4', freq: 293.66 }, { name: 'E4', freq: 329.63 }, { name: 'F#4', freq: 369.99 },
-      { name: 'A4', freq: 440.0 }, { name: 'B4', freq: 493.88 }, { name: 'D5', freq: 587.33 }
-    ],
-    sakura: [
-      { name: 'D3', freq: 146.83 }, { name: 'A3', freq: 220.0 }, { name: 'Bb3', freq: 233.08 },
-      { name: 'D4', freq: 293.66 }, { name: 'E4', freq: 329.63 }, { name: 'F4', freq: 349.23 },
-      { name: 'A4', freq: 440.0 }, { name: 'Bb4', freq: 466.16 }, { name: 'D5', freq: 587.33 }
-    ],
-    deep: [
-      { name: 'C3', freq: 130.81 }, { name: 'G3', freq: 196.0 }, { name: 'Bb3', freq: 233.08 },
-      { name: 'C4', freq: 261.63 }, { name: 'D4', freq: 293.66 }, { name: 'Eb4', freq: 311.13 },
-      { name: 'G4', freq: 392.0 }, { name: 'Bb4', freq: 466.16 }, { name: 'C5', freq: 523.25 }
-    ]
+    major: [{ name: 'D3', freq: 146.83 }, { name: 'A3', freq: 220 }, { name: 'B3', freq: 246.94 }, { name: 'D4', freq: 293.66 }, { name: 'E4', freq: 329.63 }, { name: 'F#4', freq: 369.99 }, { name: 'A4', freq: 440 }, { name: 'B4', freq: 493.88 }, { name: 'D5', freq: 587.33 }],
+    sakura: [{ name: 'D3', freq: 146.83 }, { name: 'A3', freq: 220 }, { name: 'Bb3', freq: 233.08 }, { name: 'D4', freq: 293.66 }, { name: 'E4', freq: 329.63 }, { name: 'F4', freq: 349.23 }, { name: 'A4', freq: 440 }, { name: 'Bb4', freq: 466.16 }, { name: 'D5', freq: 587.33 }],
+    deep: [{ name: 'C3', freq: 130.81 }, { name: 'G3', freq: 196 }, { name: 'Bb3', freq: 233.08 }, { name: 'C4', freq: 261.63 }, { name: 'D4', freq: 293.66 }, { name: 'Eb4', freq: 311.13 }, { name: 'G4', freq: 392 }, { name: 'Bb4', freq: 466.16 }, { name: 'C5', freq: 523.25 }]
   };
   var currentInst = 'handpan', scaleIdx = 0, currentScale = 'major';
 
   function playHandpanNote(freq) {
     var ctx = ensureAudio(); if (!ctx) return;
-    var now = ctx.currentTime;
-    playNoiseBurst(ctx, now, 320, 1.4, 0.018, 0.22);
-    var out = ctx.createGain();
-    out.gain.setValueAtTime(0.001, now); out.gain.linearRampToValueAtTime(0.38, now + 0.016); out.gain.exponentialRampToValueAtTime(0.0008, now + 2.7);
+    var now = ctx.currentTime; playNoiseBurst(ctx, now, 320, 1.4, 0.018, 0.22);
+    var out = ctx.createGain(); out.gain.setValueAtTime(0.001, now); out.gain.linearRampToValueAtTime(0.38, now + 0.016); out.gain.exponentialRampToValueAtTime(0.0008, now + 2.7);
     out.connect(masterOut); out.connect(echoSend);
     [[1, 0.65, 2.6], [1.003, 0.18, 2.2], [2.0, 0.24, 1.4], [2.995, 0.09, 0.9]].forEach(function (cfg) {
-      var o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(freq * cfg[0], now);
+      var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(freq * cfg[0], now);
       g.gain.setValueAtTime(cfg[1], now); g.gain.exponentialRampToValueAtTime(0.0005, now + cfg[2]);
       o.connect(g).connect(out); o.start(now); o.stop(now + cfg[2] + 0.05);
     });
   }
   function playKalimbaNote(freq) {
     var ctx = ensureAudio(); if (!ctx) return;
-    var now = ctx.currentTime, f = freq * 2;
-    playNoiseBurst(ctx, now, 4400, 2.4, 0.01, 0.14);
-    var out = ctx.createGain();
-    out.gain.setValueAtTime(0.001, now); out.gain.linearRampToValueAtTime(0.36, now + 0.004); out.gain.exponentialRampToValueAtTime(0.0008, now + 1.7);
+    var now = ctx.currentTime, f = freq * 2; playNoiseBurst(ctx, now, 4400, 2.4, 0.01, 0.14);
+    var out = ctx.createGain(); out.gain.setValueAtTime(0.001, now); out.gain.linearRampToValueAtTime(0.36, now + 0.004); out.gain.exponentialRampToValueAtTime(0.0008, now + 1.7);
     out.connect(masterOut); out.connect(echoSend);
     var o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.setValueAtTime(f, now);
     var o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.setValueAtTime(f * 2.86, now);
@@ -765,70 +560,47 @@
     var oBox = ctx.createOscillator(); oBox.type = 'sine'; oBox.frequency.setValueAtTime(f * 0.5, now);
     var gBox = ctx.createGain(); gBox.gain.setValueAtTime(0.09, now); gBox.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
     o1.connect(out); o2.connect(g2).connect(out); oBox.connect(gBox).connect(out);
-    o1.start(now); o2.start(now); oBox.start(now);
-    o1.stop(now + 1.75); o2.stop(now + 0.15); oBox.stop(now + 0.32);
+    o1.start(now); o2.start(now); oBox.start(now); o1.stop(now + 1.75); o2.stop(now + 0.15); oBox.stop(now + 0.32);
   }
 
-  var rippleCanvas = document.getElementById('melody-ripple-canvas');
-  var rippleCtx = rippleCanvas.getContext('2d');
-  var ripples = [];
+  var rippleCanvas = document.getElementById('melody-ripple-canvas'), rippleCtx = rippleCanvas.getContext('2d'), ripples = [];
   function resizeRippleCanvas() {
-    var r = rippleCanvas.getBoundingClientRect();
-    if (r.width === 0) return;
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    rippleCanvas.width = Math.floor(r.width * dpr); rippleCanvas.height = Math.floor(r.height * dpr);
+    rippleCanvas.width = Math.floor(window.innerWidth * dpr);
+    rippleCanvas.height = Math.floor(window.innerHeight * dpr);
     rippleCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
-  resizeRippleCanvas();
   window.addEventListener('resize', resizeRippleCanvas);
 
-  var handpanRing = document.getElementById('handpan-ring');
-  var kalimbaTinesEl = document.getElementById('kalimba-tines');
+  var handpanRing = document.getElementById('handpan-ring'), kalimbaTinesEl = document.getElementById('kalimba-tines');
   function buildMelody() {
     var notes = scales[currentScale];
     document.querySelector('#view-handpan [data-note-idx="0"] .note-label').textContent = notes[0].name;
     handpanRing.innerHTML = '';
     for (var i = 1; i <= 8; i++) {
       var angle = ((i - 1) / 8) * Math.PI * 2 - Math.PI / 2;
-      var pad = document.createElement('button');
-      pad.type = 'button'; pad.setAttribute('data-note-idx', String(i)); pad.className = 'tone-field ring-pad';
+      var pad = document.createElement('button'); pad.type = 'button'; pad.setAttribute('data-note-idx', String(i)); pad.className = 'tone-field ring-pad';
       pad.style.left = (50 + Math.cos(angle) * 35.5) + '%'; pad.style.top = (50 + Math.sin(angle) * 35.5) + '%';
-      pad.innerHTML = '<span class="note-label">' + notes[i].name + '</span>';
-      handpanRing.appendChild(pad);
+      pad.innerHTML = '<span class="note-label">' + notes[i].name + '</span>'; handpanRing.appendChild(pad);
     }
-    var order = [7, 5, 3, 1, 0, 2, 4, 6, 8];
-    kalimbaTinesEl.innerHTML = '';
+    var order = [7, 5, 3, 1, 0, 2, 4, 6, 8]; kalimbaTinesEl.innerHTML = '';
     order.forEach(function (nIdx, pos) {
-      var dist = Math.abs(pos - 4);
-      var tine = document.createElement('button');
-      tine.type = 'button'; tine.setAttribute('data-note-idx', String(nIdx)); tine.className = 'spring-tine';
-      tine.style.height = (172 - dist * 14) + 'px'; tine.textContent = notes[nIdx].name;
-      kalimbaTinesEl.appendChild(tine);
+      var tine = document.createElement('button'); tine.type = 'button'; tine.setAttribute('data-note-idx', String(nIdx)); tine.className = 'spring-tine';
+      tine.style.height = (182 - Math.abs(pos - 4) * 14) + 'px'; tine.textContent = notes[nIdx].name; kalimbaTinesEl.appendChild(tine);
     });
   }
-
   var kalimbaSliding = false, lastTineEl = null;
   function pluckPad(pad, cx, cy) {
     if (!pad) return;
-    var note = scales[currentScale][Number(pad.getAttribute('data-note-idx'))];
-    if (!note) return;
+    var note = scales[currentScale][Number(pad.getAttribute('data-note-idx'))]; if (!note) return;
     triggerHaptic('light');
-    if (currentInst === 'handpan') {
-      playHandpanNote(note.freq);
-      pad.classList.add('hit'); setTimeout(function () { pad.classList.remove('hit'); }, 150);
-    } else {
-      playKalimbaNote(note.freq);
-      pad.classList.remove('vibrating'); void pad.offsetWidth; pad.classList.add('vibrating');
-    }
-    var r = rippleCanvas.getBoundingClientRect();
-    ripples.push({ x: cx ? cx - r.left : r.width / 2, y: cy ? cy - r.top : r.height / 2, rad: 16, alpha: 0.45 });
+    if (currentInst === 'handpan') { playHandpanNote(note.freq); pad.classList.add('hit'); setTimeout(function () { pad.classList.remove('hit'); }, 150); }
+    else { playKalimbaNote(note.freq); pad.classList.remove('vibrating'); void pad.offsetWidth; pad.classList.add('vibrating'); }
+    ripples.push({ x: cx || window.innerWidth / 2, y: cy || window.innerHeight / 2, rad: 18, alpha: 0.45 });
   }
-
-  document.querySelector('.melody-desk').addEventListener('pointerdown', function (e) {
-    var pad = e.target.closest ? e.target.closest('[data-note-idx]') : null;
-    if (!pad) return;
-    e.preventDefault();
-    if (currentInst === 'kalimba') { kalimbaSliding = true; lastTineEl = pad; }
+  document.getElementById('stage-melody').addEventListener('pointerdown', function (e) {
+    var pad = e.target.closest ? e.target.closest('[data-note-idx]') : null; if (!pad) return;
+    e.preventDefault(); if (currentInst === 'kalimba') { kalimbaSliding = true; lastTineEl = pad; }
     pluckPad(pad, e.clientX, e.clientY);
   });
   kalimbaTinesEl.addEventListener('pointermove', function (e) {
@@ -838,7 +610,6 @@
     if (tine && tine !== lastTineEl) { lastTineEl = tine; pluckPad(tine, e.clientX, e.clientY); }
   });
   window.addEventListener('pointerup', function () { kalimbaSliding = false; lastTineEl = null; });
-
   var btnFlipInst = document.getElementById('btn-flip-inst');
   btnFlipInst.addEventListener('click', function () {
     currentInst = currentInst === 'handpan' ? 'kalimba' : 'handpan';
@@ -849,15 +620,96 @@
   });
   var btnCycleScale = document.getElementById('btn-cycle-scale');
   btnCycleScale.addEventListener('click', function () {
-    scaleIdx = (scaleIdx + 1) % scaleOrder.length;
-    currentScale = scaleOrder[scaleIdx];
-    btnCycleScale.textContent = '调式：' + scaleNames[currentScale];
-    buildMelody(); triggerHaptic('light');
+    scaleIdx = (scaleIdx + 1) % scaleOrder.length; currentScale = scaleOrder[scaleIdx];
+    btnCycleScale.textContent = '调式：' + scaleNames[currentScale]; buildMelody(); triggerHaptic('light');
   });
   buildMelody();
 
   // =========================================================
-  // 6. POCKET HARDWARE SEQUENCER (TAP OLED TO CYCLE PRESETS)
+  // 5. ZEN TRIO (CHIME + BOWL + WOODEN FISH)
+  // =========================================================
+  var chimeEl = document.getElementById('chime-pendulum'), chimeLowerEl = document.getElementById('chime-lower');
+  var chimeFreqs = [1318.51, 1567.98, 1760.0, 2093.0, 2349.32];
+  var bellAngle = 0, bellVel = 0, stripAngle = 0, stripVel = 0, breezeInt = null;
+  var breezeDot = document.getElementById('breeze-dot');
+
+  function ringGlassChime(dir) {
+    var ctx = ensureAudio();
+    if (ctx) {
+      var now = ctx.currentTime, base = chimeFreqs[Math.floor(Math.random() * chimeFreqs.length)];
+      playNoiseBurst(ctx, now, 5200, 3.0, 0.008, 0.08);
+      [[1, 0.14, 2.1], [2.756, 0.055, 0.9], [5.4, 0.02, 0.45]].forEach(function (m) {
+        var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(base * m[0], now);
+        g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(m[1], now + 0.005); g.gain.exponentialRampToValueAtTime(0.0005, now + m[2]);
+        o.connect(g).connect(masterOut); g.connect(echoSend); o.start(now); o.stop(now + m[2] + 0.05);
+      });
+    }
+    var sign = dir || (Math.random() > 0.5 ? 1 : -1);
+    bellVel += sign * (1.5 + Math.random() * 0.8); stripVel += sign * (2.6 + Math.random() * 1.2);
+  }
+  chimeEl.addEventListener('pointerdown', function (e) { e.preventDefault(); ringGlassChime(); triggerHaptic('light'); });
+  document.getElementById('btn-auto-breeze').addEventListener('click', function () {
+    if (breezeInt) { clearInterval(breezeInt); breezeInt = null; breezeDot.classList.remove('on'); }
+    else { ringGlassChime(1); breezeInt = setInterval(function () { ringGlassChime(); }, 2600); breezeDot.classList.add('on'); }
+    triggerHaptic('light');
+  });
+
+  var btnBowl = document.getElementById('btn-singing-bowl'), bowlAura = document.getElementById('bowl-aura'), bowlMallet = document.getElementById('bowl-mallet');
+  var rubOscs = null, rubGain = null, rubTimer = null;
+  function strikeBowl() {
+    bowlMallet.classList.add('striking'); btnBowl.classList.add('struck');
+    setTimeout(function () { bowlMallet.classList.remove('striking'); btnBowl.classList.remove('struck'); }, 110);
+    var ctx = ensureAudio();
+    if (ctx) {
+      var now = ctx.currentTime; playNoiseBurst(ctx, now, 280, 1.5, 0.025, 0.16);
+      [[216, 0.22, 4.8], [217.6, 0.16, 4.4], [432, 0.12, 3.6], [434.2, 0.09, 3.2], [595.5, 0.05, 2.2]].forEach(function (cfg) {
+        var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(cfg[0], now);
+        g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(cfg[1], now + 0.045); g.gain.exponentialRampToValueAtTime(0.0006, now + cfg[2]);
+        o.connect(g).connect(masterOut); g.connect(echoSend); o.start(now); o.stop(now + cfg[2] + 0.1);
+      });
+    }
+    if (bowlAura.animate) bowlAura.animate([{ opacity: 0.85, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.6)' }], { duration: 1650, easing: 'cubic-bezier(0.22,1,0.36,1)' });
+  }
+  function startBowlRub() {
+    var ctx = ensureAudio(); if (!ctx || rubOscs) return;
+    var now = ctx.currentTime; rubGain = ctx.createGain(); rubGain.gain.setValueAtTime(0.001, now); rubGain.gain.linearRampToValueAtTime(0.18, now + 0.9);
+    rubGain.connect(masterOut); rubGain.connect(echoSend);
+    rubOscs = [432, 434.5, 648].map(function (fr) { var o = ctx.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(fr, now); o.connect(rubGain); o.start(now); return o; });
+  }
+  function stopBowlRub() {
+    if (rubTimer) { clearTimeout(rubTimer); rubTimer = null; }
+    if (rubGain && audioCtx) {
+      var now = audioCtx.currentTime; rubGain.gain.cancelScheduledValues(now); rubGain.gain.setTargetAtTime(0.0001, now, 0.35);
+      var old = rubOscs; setTimeout(function () { if (old) old.forEach(function (o) { try { o.stop(); } catch (e) {} }); }, 1400);
+      rubOscs = null; rubGain = null;
+    }
+  }
+  btnBowl.addEventListener('pointerdown', function (e) { e.preventDefault(); strikeBowl(); triggerHaptic('medium'); rubTimer = setTimeout(startBowlRub, 260); });
+  window.addEventListener('pointerup', stopBowlRub); window.addEventListener('pointercancel', stopBowlRub);
+
+  var meritWords = ['心静 +1', '功德 +1', '好运 +1'], fishStage = document.getElementById('fish-stage');
+  var fishBtn = document.getElementById('btn-wooden-fish'), fishMallet = document.getElementById('fish-mallet');
+  fishBtn.addEventListener('pointerdown', function (e) {
+    e.preventDefault(); fishMallet.classList.add('striking'); fishBtn.classList.add('struck');
+    setTimeout(function () { fishMallet.classList.remove('striking'); fishBtn.classList.remove('struck'); }, 95);
+    triggerHaptic('medium');
+    var ctx = ensureAudio();
+    if (ctx) {
+      var now = ctx.currentTime; playNoiseBurst(ctx, now, 1350, 3.2, 0.012, 0.32);
+      [[435, 0.42, 0.11], [1160, 0.18, 0.048]].forEach(function (cfg) {
+        var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine';
+        o.frequency.setValueAtTime(cfg[0] * (0.98 + Math.random() * 0.04), now); o.frequency.exponentialRampToValueAtTime(cfg[0] * 0.68, now + cfg[2]);
+        g.gain.setValueAtTime(cfg[1], now); g.gain.exponentialRampToValueAtTime(0.001, now + cfg[2]);
+        o.connect(g).connect(masterOut); o.start(now); o.stop(now + cfg[2] + 0.02);
+      });
+    }
+    var sp = document.createElement('span'); sp.className = 'float-word';
+    sp.textContent = meritWords[Math.floor(Math.random() * meritWords.length)];
+    fishStage.appendChild(sp); setTimeout(function () { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 920);
+  });
+
+  // =========================================================
+  // 6. POCKET HARDWARE SEQUENCER
   // =========================================================
   var tracks = [
     { id: 'chord', name: 'CHORD', lit: '#f59e0b', glow: 'rgba(245,158,11,0.55)' },
@@ -872,8 +724,7 @@
     rain: { name: 'MIDNIGHT', bpm: 78, grid: [[1,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0],[0,0,1,0,0,0,1,0,0,0,1,0,0,1,0,0],[0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0],[1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0]] }
   };
   function cloneGrid(g) { return g.map(function (r) { return r.slice(); }); }
-  var presetIdx = 0, seqGrid = cloneGrid(presets.lofi.grid);
-  var seqPlaying = false, seqStep = 0, seqBpm = 86, nextNoteTime = 0, schedulerTimer = null;
+  var presetIdx = 0, seqGrid = cloneGrid(presets.lofi.grid), seqPlaying = false, seqStep = 0, seqBpm = 86, nextNoteTime = 0, schedulerTimer = null;
   var chordVoicings = [[261.63,329.63,392,493.88],[220,261.63,329.63,392],[174.61,220,261.63,329.63],[196,246.94,293.66,392]];
 
   function playDrumAt(id, step, when) {
@@ -883,35 +734,25 @@
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.frequency.setValueAtTime(148, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.11);
       g.gain.setValueAtTime(0.68, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
-      o.connect(g).connect(masterOut); o.start(t); o.stop(t + 0.26);
-      playNoiseBurst(ctx, t, 1800, 1.5, 0.009, 0.14);
+      o.connect(g).connect(masterOut); o.start(t); o.stop(t + 0.26); playNoiseBurst(ctx, t, 1800, 1.5, 0.009, 0.14);
     } else if (id === 'snare') {
       playNoiseBurst(ctx, t, 1950, 1.1, 0.14, 0.34, 'bandpass');
-      var b = ctx.createOscillator(), bg = ctx.createGain();
-      b.type = 'triangle'; b.frequency.setValueAtTime(205, t); b.frequency.exponentialRampToValueAtTime(115, t + 0.06);
-      bg.gain.setValueAtTime(0.24, t); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
-      b.connect(bg).connect(masterOut); b.start(t); b.stop(t + 0.09);
+      var b = ctx.createOscillator(), bg = ctx.createGain(); b.type = 'triangle'; b.frequency.setValueAtTime(205, t); b.frequency.exponentialRampToValueAtTime(115, t + 0.06);
+      bg.gain.setValueAtTime(0.24, t); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.085); b.connect(bg).connect(masterOut); b.start(t); b.stop(t + 0.09);
     } else if (id === 'hat') {
       var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 7200;
-      var hg = ctx.createGain(); hg.gain.setValueAtTime(0.11, t); hg.gain.exponentialRampToValueAtTime(0.0008, t + 0.05);
-      hp.connect(hg).connect(masterOut);
-      [263, 400, 421, 474, 587, 845].forEach(function (fr) {
-        var so = ctx.createOscillator(); so.type = 'square'; so.frequency.setValueAtTime(fr * 1.4, t);
-        so.connect(hp); so.start(t); so.stop(t + 0.055);
-      });
+      var hg = ctx.createGain(); hg.gain.setValueAtTime(0.11, t); hg.gain.exponentialRampToValueAtTime(0.0008, t + 0.05); hp.connect(hg).connect(masterOut);
+      [263, 400, 421, 474, 587, 845].forEach(function (fr) { var so = ctx.createOscillator(); so.type = 'square'; so.frequency.setValueAtTime(fr * 1.4, t); so.connect(hp); so.start(t); so.stop(t + 0.055); });
     } else if (id === 'chord') {
-      var v = chordVoicings[Math.floor(step / 4) % 4];
-      var cg = ctx.createGain(); cg.gain.setValueAtTime(0.001, t); cg.gain.linearRampToValueAtTime(0.15, t + 0.015); cg.gain.exponentialRampToValueAtTime(0.0008, t + 0.72);
-      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1650;
-      cg.connect(lp).connect(masterOut); lp.connect(echoSend);
+      var v = chordVoicings[Math.floor(step / 4) % 4], cg = ctx.createGain();
+      cg.gain.setValueAtTime(0.001, t); cg.gain.linearRampToValueAtTime(0.15, t + 0.015); cg.gain.exponentialRampToValueAtTime(0.0008, t + 0.72);
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1650; cg.connect(lp).connect(masterOut); lp.connect(echoSend);
       v.forEach(function (fr) { var osc = ctx.createOscillator(); osc.type = 'triangle'; osc.frequency.setValueAtTime(fr, t); osc.connect(cg); osc.start(t); osc.stop(t + 0.76); });
     }
   }
-
   var stepLedsEl = document.getElementById('step-leds'), seqTracksEl = document.getElementById('seq-tracks'), padMatrixEls = [];
   function renderSeq() {
-    stepLedsEl.innerHTML = '';
-    for (var s = 0; s < 16; s++) { var led = document.createElement('div'); led.className = 'step-led'; led.setAttribute('data-led', String(s)); stepLedsEl.appendChild(led); }
+    stepLedsEl.innerHTML = ''; for (var s = 0; s < 16; s++) { var led = document.createElement('div'); led.className = 'step-led'; led.setAttribute('data-led', String(s)); stepLedsEl.appendChild(led); }
     seqTracksEl.innerHTML = ''; padMatrixEls = [];
     tracks.forEach(function (tr, r) {
       padMatrixEls[r] = [];
@@ -925,13 +766,11 @@
           pad.style.background = on ? tr.lit : beatHead ? '#d7d4cc' : '#c9c5bc';
           pad.style.boxShadow = on ? '0 2px 0 rgba(0,0,0,0.3), 0 0 10px ' + tr.glow : '';
           pad.addEventListener('pointerdown', function (e) {
-            e.preventDefault();
-            seqGrid[rIdx][cIdx] = seqGrid[rIdx][cIdx] ? 0 : 1;
+            e.preventDefault(); seqGrid[rIdx][cIdx] = seqGrid[rIdx][cIdx] ? 0 : 1;
             var isOn = seqGrid[rIdx][cIdx] === 1;
             pad.style.background = isOn ? tr.lit : beatHead ? '#d7d4cc' : '#c9c5bc';
             pad.style.boxShadow = isOn ? '0 2px 0 rgba(0,0,0,0.3), 0 0 10px ' + tr.glow : '';
-            triggerHaptic('light');
-            if (isOn) playDrumAt(tr.id, cIdx);
+            triggerHaptic('light'); if (isOn) playDrumAt(tr.id, cIdx);
           });
           padMatrixEls[rIdx][cIdx] = pad; grid.appendChild(pad);
         })(r, c);
@@ -948,28 +787,14 @@
         setTimeout(function () {
           if (!seqPlaying) return;
           Array.prototype.forEach.call(document.querySelectorAll('[data-led]'), function (el) { el.classList.toggle('cur', Number(el.getAttribute('data-led')) === st); });
-          tracks.forEach(function (tr, r) {
-            var p = padMatrixEls[r] && padMatrixEls[r][st];
-            if (p && seqGrid[r][st] === 1) { p.classList.add('pulse'); setTimeout(function () { p.classList.remove('pulse'); }, 110); }
-          });
+          tracks.forEach(function (tr, r) { var p = padMatrixEls[r] && padMatrixEls[r][st]; if (p && seqGrid[r][st] === 1) { p.classList.add('pulse'); setTimeout(function () { p.classList.remove('pulse'); }, 110); } });
         }, Math.max(0, delayMs));
       })(s, (fireTime - ctx.currentTime) * 1000);
       nextNoteTime += stepDur; seqStep = (seqStep + 1) % 16;
     }
   }
-  function startSeq() {
-    var ctx = ensureAudio(); if (!ctx) return;
-    if (schedulerTimer) clearInterval(schedulerTimer);
-    seqPlaying = true; seqStep = 0; nextNoteTime = ctx.currentTime + 0.03;
-    document.getElementById('btn-seq-play').textContent = '■';
-    schedulerTimer = setInterval(scheduleSeq, 25);
-  }
-  function stopSeq() {
-    if (schedulerTimer) clearInterval(schedulerTimer);
-    schedulerTimer = null; seqPlaying = false; seqStep = 0;
-    document.getElementById('btn-seq-play').textContent = '▶';
-    Array.prototype.forEach.call(document.querySelectorAll('[data-led]'), function (el) { el.classList.remove('cur'); });
-  }
+  function startSeq() { var ctx = ensureAudio(); if (!ctx) return; if (schedulerTimer) clearInterval(schedulerTimer); seqPlaying = true; seqStep = 0; nextNoteTime = ctx.currentTime + 0.03; document.getElementById('btn-seq-play').textContent = '■'; schedulerTimer = setInterval(scheduleSeq, 25); }
+  function stopSeq() { if (schedulerTimer) clearInterval(schedulerTimer); schedulerTimer = null; seqPlaying = false; seqStep = 0; document.getElementById('btn-seq-play').textContent = '▶'; Array.prototype.forEach.call(document.querySelectorAll('[data-led]'), function (el) { el.classList.remove('cur'); }); }
   document.getElementById('btn-seq-play').addEventListener('click', function () { triggerHaptic('medium'); if (seqPlaying) stopSeq(); else startSeq(); });
   document.getElementById('btn-seq-clear').addEventListener('click', function () { seqGrid = tracks.map(function () { return [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]; }); renderSeq(); });
   document.getElementById('btn-seq-random').addEventListener('click', function () {
@@ -979,21 +804,18 @@
       Array.apply(null, Array(16)).map(function (_, i) { return (i === 4 || i === 12 || Math.random() < 0.08) ? 1 : 0; }),
       Array.apply(null, Array(16)).map(function (_, i) { return (i === 0 || Math.random() < 0.22) ? 1 : 0; })
     ];
-    document.getElementById('seq-preset-name').textContent = 'RANDOM JAM';
-    renderSeq(); if (!seqPlaying) startSeq();
+    document.getElementById('seq-preset-name').textContent = 'RANDOM JAM'; renderSeq(); if (!seqPlaying) startSeq();
   });
   document.getElementById('btn-cycle-preset').addEventListener('click', function () {
-    presetIdx = (presetIdx + 1) % presetOrder.length;
-    var p = presets[presetOrder[presetIdx]];
+    presetIdx = (presetIdx + 1) % presetOrder.length; var p = presets[presetOrder[presetIdx]];
     seqGrid = cloneGrid(p.grid); seqBpm = p.bpm;
-    document.getElementById('seq-bpm-val').textContent = seqBpm + ' BPM';
-    document.getElementById('seq-preset-name').textContent = p.name;
+    document.getElementById('seq-bpm-val').textContent = seqBpm + ' BPM'; document.getElementById('seq-preset-name').textContent = p.name;
     renderSeq(); startSeq(); triggerHaptic('light');
   });
   renderSeq();
 
   // =========================================================
-  // 7. TRANSLUCENT BUBBLE WRAP SHEET (SWIPE TO POP)
+  // 7. FULL-SCREEN BUBBLE WRAP (30 BUBBLES, SWIPE TO POP)
   // =========================================================
   var bubbleGrid = document.getElementById('bubble-grid'), bubbleDragging = false;
   function popBubbleEl(b) {
@@ -1015,14 +837,13 @@
   }
   function buildBubbles() {
     bubbleGrid.innerHTML = '';
-    for (var i = 0; i < 18; i++) {
+    for (var i = 0; i < 30; i++) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'real-bubble'; b.setAttribute('aria-label', '气泡');
       bubbleGrid.appendChild(b);
     }
   }
   bubbleGrid.addEventListener('pointerdown', function (e) {
-    var b = e.target.closest ? e.target.closest('.real-bubble') : null;
-    if (!b) return;
+    var b = e.target.closest ? e.target.closest('.real-bubble') : null; if (!b) return;
     e.preventDefault(); bubbleDragging = true; popBubbleEl(b);
   });
   bubbleGrid.addEventListener('pointermove', function (e) {
@@ -1044,25 +865,20 @@
       rotaryIndicator.style.transform = 'rotate(' + dialCurrentDeg.toFixed(2) + 'deg)';
     }
     if (Math.abs(bellAngle) > 0.02 || Math.abs(bellVel) > 0.02 || Math.abs(stripAngle) > 0.02 || Math.abs(stripVel) > 0.02) {
-      bellVel = (bellVel - 0.055 * bellAngle) * 0.955;
-      bellAngle += bellVel;
-      stripVel = (stripVel - 0.038 * stripAngle - 0.06 * bellVel) * 0.945;
-      stripAngle += stripVel;
+      bellVel = (bellVel - 0.055 * bellAngle) * 0.955; bellAngle += bellVel;
+      stripVel = (stripVel - 0.038 * stripAngle - 0.06 * bellVel) * 0.945; stripAngle += stripVel;
       chimeEl.style.transform = 'rotate(' + bellAngle.toFixed(2) + 'deg)';
       chimeLowerEl.style.transform = 'rotate(' + stripAngle.toFixed(2) + 'deg)';
     }
-    if (ripples.length > 0) {
-      var rect = rippleCanvas.getBoundingClientRect();
-      if (rect.width > 0) {
-        rippleCtx.clearRect(0, 0, rect.width, rect.height);
-        ripples = ripples.filter(function (p) { return p.alpha > 0.01; });
-        ripples.forEach(function (p) {
-          p.rad += 2.3; p.alpha *= 0.96;
-          rippleCtx.beginPath(); rippleCtx.arc(p.x, p.y, p.rad, 0, Math.PI * 2);
-          rippleCtx.strokeStyle = 'rgba(186, 128, 60, 0.85)'; rippleCtx.globalAlpha = p.alpha; rippleCtx.lineWidth = 1.4; rippleCtx.stroke();
-        });
-        rippleCtx.globalAlpha = 1;
-      }
+    if (ripples.length > 0 && activeObject === 'melody') {
+      rippleCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      ripples = ripples.filter(function (p) { return p.alpha > 0.01; });
+      ripples.forEach(function (p) {
+        p.rad += 2.6; p.alpha *= 0.96;
+        rippleCtx.beginPath(); rippleCtx.arc(p.x, p.y, p.rad, 0, Math.PI * 2);
+        rippleCtx.strokeStyle = 'rgba(186, 128, 60, 0.85)'; rippleCtx.globalAlpha = p.alpha; rippleCtx.lineWidth = 1.4; rippleCtx.stroke();
+      });
+      rippleCtx.globalAlpha = 1;
     }
     requestAnimationFrame(frameLoop);
   }
