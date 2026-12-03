@@ -10,10 +10,55 @@
   var btnMute = document.getElementById('btn-mute');
   var muteLabel = document.getElementById('mute-label');
   var btnBackDesk = document.getElementById('btn-back-desk');
+  var btnViewMode = document.getElementById('btn-view-mode');
+  var viewModeLabel = document.getElementById('view-mode-label');
+  var desk3dView = document.getElementById('desk-3d-view');
+  var desk3dBoard = document.getElementById('desk-3d-board');
   var deskView = document.getElementById('desk-view');
   var focusStage = document.getElementById('focus-stage');
   var stagePanels = Array.prototype.slice.call(document.querySelectorAll('.stage-panel'));
   var activeObject = null;
+  var deskMode = '3d'; // '3d' or 'flat'
+
+  // 3D Desk Interactive Camera Tilt/Orbit State
+  var deskRotX = 40, deskRotZ = -4;
+  var targetRotX = 40, targetRotZ = -4;
+  var deskDragging = false, deskDragMoved = false, deskStartX = 0, deskStartY = 0;
+
+  desk3dView.addEventListener('pointerdown', function (e) {
+    deskDragging = true;
+    deskDragMoved = false;
+    deskStartX = e.clientX;
+    deskStartY = e.clientY;
+  });
+  desk3dView.addEventListener('pointermove', function (e) {
+    if (!deskDragging) return;
+    var dx = e.clientX - deskStartX;
+    var dy = e.clientY - deskStartY;
+    if (Math.abs(dx) > 7 || Math.abs(dy) > 7) deskDragMoved = true;
+    if (!deskDragMoved) return;
+    targetRotZ = Math.max(-18, Math.min(18, targetRotZ + dx * 0.14));
+    targetRotX = Math.max(24, Math.min(54, targetRotX - dy * 0.12));
+    deskStartX = e.clientX;
+    deskStartY = e.clientY;
+  });
+  function stopDeskDrag() { deskDragging = false; }
+  window.addEventListener('pointerup', stopDeskDrag);
+  window.addEventListener('pointercancel', stopDeskDrag);
+
+  function syncDeskViews() {
+    var is3d = deskMode === '3d';
+    desk3dView.classList.toggle('active', is3d);
+    deskView.classList.toggle('active', !is3d);
+    viewModeLabel.textContent = is3d ? '切换平铺' : '切换 3D 桌';
+  }
+  btnViewMode.addEventListener('click', function () {
+    deskMode = deskMode === '3d' ? 'flat' : '3d';
+    syncDeskViews();
+    triggerHaptic('light');
+    playPickupSound(false);
+  });
+  syncDeskViews();
 
   function triggerHaptic(type) {
     var level = type || 'light';
@@ -89,24 +134,37 @@
   // =========================================================
   // DESK <-> FULL-SCREEN FOCUS TRANSITION CONTROLLER
   // =========================================================
-  function openObject(id) {
+  function openObject(id, propEl) {
+    if (activeObject) return;
     activeObject = id;
     playPickupSound(false);
     triggerHaptic('light');
 
-    stagePanels.forEach(function (p) {
-      p.classList.toggle('active', p.id === 'stage-' + id);
-    });
-    deskView.classList.add('receded');
-    focusStage.classList.add('open');
-    focusStage.setAttribute('aria-hidden', 'false');
-    btnBackDesk.classList.remove('hidden');
+    function enterStage() {
+      stagePanels.forEach(function (p) {
+        p.classList.toggle('active', p.id === 'stage-' + id);
+      });
+      desk3dView.classList.add('receded');
+      deskView.classList.add('receded');
+      focusStage.classList.add('open');
+      focusStage.setAttribute('aria-hidden', 'false');
+      btnBackDesk.classList.remove('hidden');
+      btnViewMode.classList.add('hidden');
 
-    if (id === 'sand') {
-      // Wait one frame for full-screen flex layout to settle before sizing canvas
-      requestAnimationFrame(function () { requestAnimationFrame(initSand3D); });
-    } else if (id === 'handpan' || id === 'kalimba') {
-      requestAnimationFrame(resizeRippleCanvas);
+      if (id === 'sand') {
+        requestAnimationFrame(function () { requestAnimationFrame(initSand3D); });
+      } else if (id === 'handpan' || id === 'kalimba') {
+        requestAnimationFrame(resizeRippleCanvas);
+      }
+      if (propEl) setTimeout(function () { propEl.classList.remove('picking'); }, 320);
+    }
+
+    // Physical lift-off-the-table moment in 3D mode before zooming full-screen
+    if (propEl && propEl.classList.contains('prop-3d')) {
+      propEl.classList.add('picking');
+      setTimeout(enterStage, 150);
+    } else {
+      enterStage();
     }
   }
 
@@ -115,7 +173,6 @@
     playPickupSound(true);
     triggerHaptic('light');
 
-    // Cleanly pause continuous sounds when returning to desk
     endRake();
     stopBowlRub();
     if (breezeInt) { clearInterval(breezeInt); breezeInt = null; breezeDot.classList.remove('on'); }
@@ -124,13 +181,16 @@
     activeObject = null;
     focusStage.classList.remove('open');
     focusStage.setAttribute('aria-hidden', 'true');
+    desk3dView.classList.remove('receded');
     deskView.classList.remove('receded');
     btnBackDesk.classList.add('hidden');
+    btnViewMode.classList.remove('hidden');
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (btn) {
     btn.addEventListener('click', function () {
-      openObject(btn.getAttribute('data-open'));
+      if (btn.classList.contains('prop-3d') && deskDragMoved) return;
+      openObject(btn.getAttribute('data-open'), btn);
     });
   });
   btnBackDesk.addEventListener('click', closeToDesk);
@@ -869,6 +929,13 @@
   // Unified 60fps Physics Loop
   // =========================================================
   function frameLoop() {
+    if (deskMode === '3d' && !activeObject) {
+      if (Math.abs(targetRotX - deskRotX) > 0.04 || Math.abs(targetRotZ - deskRotZ) > 0.04) {
+        deskRotX += (targetRotX - deskRotX) * 0.16;
+        deskRotZ += (targetRotZ - deskRotZ) * 0.16;
+        desk3dBoard.style.transform = 'rotateX(' + deskRotX.toFixed(2) + 'deg) rotateZ(' + deskRotZ.toFixed(2) + 'deg) translateY(8px)';
+      }
+    }
     if (Math.abs(dialTargetDeg - dialCurrentDeg) > 0.05) {
       dialCurrentDeg += (dialTargetDeg - dialCurrentDeg) * 0.24;
       rotaryIndicator.style.transform = 'rotate(' + dialCurrentDeg.toFixed(2) + 'deg)';

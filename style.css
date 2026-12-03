@@ -74,7 +74,176 @@ body::before {
 .float-pill[aria-pressed="true"] .mute-dot { background: #a39e93; box-shadow: none; }
 
 /* =========================================================
-   VIEW 1: OVERHEAD SUNLIT TACTILE DESK
+   VIEW 1A: 3D PERSPECTIVE WOODEN TABLETOP
+   ========================================================= */
+.desk-3d-view {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.96);
+  transition: transform 0.45s var(--ease-out), opacity 0.36s ease, filter 0.36s ease;
+}
+.desk-3d-view.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
+}
+.desk-3d-view.receded {
+  opacity: 0;
+  transform: scale(1.06);
+  filter: blur(5px);
+  pointer-events: none;
+}
+
+.room-ambient {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 50% at 22% 8%, rgba(255, 246, 224, 0.72), transparent 62%),
+    linear-gradient(180deg, #dcd5c8 0%, #cfc7b8 48%, #beb5a4 100%);
+}
+.desk-3d-hint {
+  position: fixed;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: rgba(56, 48, 38, 0.72);
+  background: rgba(250, 248, 243, 0.58);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: 5px 14px;
+  border-radius: 999px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.desk-3d-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 980px;
+  perspective-origin: 50% 42%;
+}
+
+.desk-3d-board {
+  position: relative;
+  width: min(92vw, 430px);
+  height: min(68vh, 520px);
+  border-radius: 20px;
+  transform-style: preserve-3d;
+  transform: rotateX(40deg) rotateZ(-4deg) translateY(8px);
+  background:
+    repeating-linear-gradient(90deg, rgba(64, 38, 18, 0.045) 0 2px, transparent 2px 11px),
+    linear-gradient(160deg, #c7a682 0%, #b38e68 48%, #9c7752 100%);
+  box-shadow:
+    0 52px 84px rgba(38, 28, 18, 0.44),
+    0 18px 34px rgba(38, 28, 18, 0.28),
+    inset 0 2px 2px rgba(255, 242, 222, 0.42);
+  will-change: transform;
+}
+
+/* 3D Front Beveled Wooden Edge Thickness */
+.table-front-edge {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -22px;
+  height: 24px;
+  border-radius: 0 0 12px 12px;
+  background: linear-gradient(180deg, #7d5b3a 0%, #5b4027 100%);
+  transform-origin: top center;
+  transform: rotateX(-86deg);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+}
+.table-sunbeam {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(128deg, rgba(255, 248, 226, 0.28) 0%, rgba(255, 248, 226, 0.06) 44%, transparent 68%);
+}
+
+/* 3D Props Resting on the Tabletop */
+.prop-3d {
+  position: absolute;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  transform-style: preserve-3d;
+  transform: translateZ(10px);
+  transition: transform 0.34s var(--spring), filter 0.25s ease;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.prop-3d .prop-body {
+  pointer-events: none;
+  box-shadow: 0 14px 22px rgba(32, 20, 10, 0.42), 0 4px 8px rgba(32, 20, 10, 0.28);
+  transition: box-shadow 0.3s ease;
+}
+.prop-3d.picking {
+  transform: translateZ(95px) scale(1.16) rotateX(-18deg);
+  z-index: 30;
+}
+.prop-3d.picking .prop-body {
+  box-shadow: 0 46px 64px rgba(24, 16, 8, 0.26);
+}
+.prop-tag {
+  margin-top: 4px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: rgba(48, 32, 18, 0.84);
+  background: rgba(252, 246, 236, 0.65);
+  padding: 1px 6px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+/* Spatial Desk Coordinates for All 10 Objects */
+.p-handpan { left: 5%;  top: 4%;  width: 96px; }
+.p-handpan .mini-handpan { width: 92px; height: 92px; }
+.p-chime   { left: 38%; top: 3%;  width: 68px; }
+.mini-chime-3d { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.p-bowl    { right: 24%; top: 5%; width: 76px; }
+.p-bowl .m-bowl { width: 70px; height: 70px; }
+.p-bowl .m-bowl i { width: 50px; height: 50px; }
+.p-fish    { right: 3%; top: 6%;  width: 78px; }
+
+.p-kalimba { left: 5%;  top: 29%; width: 82px; }
+.p-kalimba .mini-kalimba { width: 78px; height: 96px; }
+.p-sand    { left: 31%; top: 27%; width: 38%; }
+.p-sand .mini-sand { height: 98px; }
+.p-bubble  { right: 4%; top: 29%; width: 25%; }
+.p-bubble .mini-bubbles { height: 94px; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 6px; }
+.p-bubble .mini-bubbles i { width: 17px; height: 17px; }
+
+.p-console { left: 5%;  top: 54%; width: 36%; }
+.p-console .mini-console { height: 96px; padding: 9px; }
+.p-beat    { right: 5%; top: 54%; width: 50%; }
+.p-beat .mini-synth { height: 92px; padding: 9px; }
+
+.p-kb      { left: 9%;  bottom: 5%; width: 82%; }
+.p-kb .mini-kb { height: 102px; padding: 10px; }
+
+/* =========================================================
+   VIEW 1B: OVERHEAD FLAT-LAY DESK
    ========================================================= */
 .desk-view {
   position: fixed;
@@ -86,8 +255,16 @@ body::before {
   align-items: center;
   justify-content: center;
   padding: calc(54px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.95);
   transition: transform 0.42s var(--ease-out), opacity 0.36s ease, filter 0.36s ease;
   will-change: transform, opacity;
+}
+.desk-view.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: scale(1);
 }
 .desk-view.receded {
   opacity: 0;
