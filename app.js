@@ -10,55 +10,10 @@
   var btnMute = document.getElementById('btn-mute');
   var muteLabel = document.getElementById('mute-label');
   var btnBackDesk = document.getElementById('btn-back-desk');
-  var btnViewMode = document.getElementById('btn-view-mode');
-  var viewModeLabel = document.getElementById('view-mode-label');
-  var desk3dView = document.getElementById('desk-3d-view');
-  var desk3dBoard = document.getElementById('desk-3d-board');
   var deskView = document.getElementById('desk-view');
   var focusStage = document.getElementById('focus-stage');
   var stagePanels = Array.prototype.slice.call(document.querySelectorAll('.stage-panel'));
   var activeObject = null;
-  var deskMode = '3d'; // '3d' or 'flat'
-
-  // 3D Desk Interactive Camera Tilt/Orbit State
-  var deskRotX = 40, deskRotZ = -4;
-  var targetRotX = 40, targetRotZ = -4;
-  var deskDragging = false, deskDragMoved = false, deskStartX = 0, deskStartY = 0;
-
-  desk3dView.addEventListener('pointerdown', function (e) {
-    deskDragging = true;
-    deskDragMoved = false;
-    deskStartX = e.clientX;
-    deskStartY = e.clientY;
-  });
-  desk3dView.addEventListener('pointermove', function (e) {
-    if (!deskDragging) return;
-    var dx = e.clientX - deskStartX;
-    var dy = e.clientY - deskStartY;
-    if (Math.abs(dx) > 7 || Math.abs(dy) > 7) deskDragMoved = true;
-    if (!deskDragMoved) return;
-    targetRotZ = Math.max(-18, Math.min(18, targetRotZ + dx * 0.14));
-    targetRotX = Math.max(24, Math.min(54, targetRotX - dy * 0.12));
-    deskStartX = e.clientX;
-    deskStartY = e.clientY;
-  });
-  function stopDeskDrag() { deskDragging = false; }
-  window.addEventListener('pointerup', stopDeskDrag);
-  window.addEventListener('pointercancel', stopDeskDrag);
-
-  function syncDeskViews() {
-    var is3d = deskMode === '3d';
-    desk3dView.classList.toggle('active', is3d);
-    deskView.classList.toggle('active', !is3d);
-    viewModeLabel.textContent = is3d ? '切换平铺' : '切换 3D 桌';
-  }
-  btnViewMode.addEventListener('click', function () {
-    deskMode = deskMode === '3d' ? 'flat' : '3d';
-    syncDeskViews();
-    triggerHaptic('light');
-    playPickupSound(false);
-  });
-  syncDeskViews();
 
   function triggerHaptic(type) {
     var level = type || 'light';
@@ -134,37 +89,24 @@
   // =========================================================
   // DESK <-> FULL-SCREEN FOCUS TRANSITION CONTROLLER
   // =========================================================
-  function openObject(id, propEl) {
+  function openObject(id) {
     if (activeObject) return;
     activeObject = id;
     playPickupSound(false);
     triggerHaptic('light');
 
-    function enterStage() {
-      stagePanels.forEach(function (p) {
-        p.classList.toggle('active', p.id === 'stage-' + id);
-      });
-      desk3dView.classList.add('receded');
-      deskView.classList.add('receded');
-      focusStage.classList.add('open');
-      focusStage.setAttribute('aria-hidden', 'false');
-      btnBackDesk.classList.remove('hidden');
-      btnViewMode.classList.add('hidden');
+    stagePanels.forEach(function (p) {
+      p.classList.toggle('active', p.id === 'stage-' + id);
+    });
+    deskView.classList.add('receded');
+    focusStage.classList.add('open');
+    focusStage.setAttribute('aria-hidden', 'false');
+    btnBackDesk.classList.remove('hidden');
 
-      if (id === 'sand') {
-        requestAnimationFrame(function () { requestAnimationFrame(initSand3D); });
-      } else if (id === 'handpan' || id === 'kalimba') {
-        requestAnimationFrame(resizeRippleCanvas);
-      }
-      if (propEl) setTimeout(function () { propEl.classList.remove('picking'); }, 320);
-    }
-
-    // Physical lift-off-the-table moment in 3D mode before zooming full-screen
-    if (propEl && propEl.classList.contains('prop-3d')) {
-      propEl.classList.add('picking');
-      setTimeout(enterStage, 150);
-    } else {
-      enterStage();
+    if (id === 'sand') {
+      requestAnimationFrame(function () { requestAnimationFrame(initSand3D); });
+    } else if (id === 'handpan' || id === 'kalimba') {
+      requestAnimationFrame(resizeRippleCanvas);
     }
   }
 
@@ -181,16 +123,13 @@
     activeObject = null;
     focusStage.classList.remove('open');
     focusStage.setAttribute('aria-hidden', 'true');
-    desk3dView.classList.remove('receded');
     deskView.classList.remove('receded');
     btnBackDesk.classList.add('hidden');
-    btnViewMode.classList.remove('hidden');
   }
 
   Array.prototype.forEach.call(document.querySelectorAll('[data-open]'), function (btn) {
     btn.addEventListener('click', function () {
-      if (btn.classList.contains('prop-3d') && deskDragMoved) return;
-      openObject(btn.getAttribute('data-open'), btn);
+      openObject(btn.getAttribute('data-open'));
     });
   });
   btnBackDesk.addEventListener('click', closeToDesk);
@@ -429,13 +368,20 @@
   bindShutter(document.getElementById('btn-shutter-brass'), false);
 
   // =========================================================
-  // 3. FULL-SCREEN 3D ZEN SAND GARDEN
+  // 3. FULL-SCREEN 3D ZEN SAND GARDEN (MULTI-TOOL + LIGHTING)
   // =========================================================
   var sandCanvas = document.getElementById('sand-canvas'), sandCtx = sandCanvas.getContext('2d');
   var sandSweeper = document.getElementById('sand-sweeper');
   var sandInit = false, sw = 0, sh = 0, heightMap = null, grainMap = null, imgData = null;
-  var rakeMode = '5', raking = false, lastPt = null, stones = [];
+  var rakeMode = '5', sunMode = 'morning';
+  var raking = false, draggingStone = null, lastPt = null, stones = [], leaves = [];
   var sandSrc = null, sandFilter = null, sandGain = null, sandSpeedDecayTimer = null;
+
+  var sunPresets = {
+    morning: { baseR: 226, baseG: 216, baseB: 198, lx: -0.64, ly: -0.66, lz: 0.39, shX: 5, shY: 6, shCol: 'rgba(42,34,24,0.42)' },
+    dusk:    { baseR: 224, baseG: 192, baseB: 158, lx: 0.74,  ly: -0.46, lz: 0.28, shX: -7, shY: 5, shCol: 'rgba(64,32,16,0.46)' },
+    moon:    { baseR: 158, baseG: 168, baseB: 184, lx: -0.52, ly: -0.72, lz: 0.45, shX: 5, shY: 7, shCol: 'rgba(14,20,34,0.52)' }
+  };
 
   function resetHeightField() {
     for (var y = 0; y < sh; y++) {
@@ -444,32 +390,79 @@
     }
     renderHeightFieldRegion(0, 0, sw - 1, sh - 1);
   }
+
+  function drawMapleLeaf(l, sun) {
+    sandCtx.save();
+    sandCtx.translate(l.x, l.y);
+    sandCtx.rotate(l.rot);
+    sandCtx.scale(l.scale, l.scale);
+    // Soft shadow matching sun angle
+    sandCtx.save();
+    sandCtx.translate(sun.shX * 0.35, sun.shY * 0.35);
+    sandCtx.fillStyle = sun.shCol;
+    sandCtx.beginPath();
+    sandCtx.arc(0, 0, 7, 0, Math.PI * 2);
+    sandCtx.fill();
+    sandCtx.restore();
+
+    if (l.kind === 'sakura') {
+      // Delicate cherry blossom petal
+      sandCtx.fillStyle = sunMode === 'moon' ? '#c9b4c2' : '#f4cad6';
+      sandCtx.beginPath();
+      sandCtx.moveTo(0, -8);
+      sandCtx.bezierCurveTo(7, -6, 6, 4, 0, 8);
+      sandCtx.bezierCurveTo(-6, 4, -7, -6, 0, -8);
+      sandCtx.fill();
+    } else {
+      // 5-lobed Kyoto autumn maple leaf
+      sandCtx.fillStyle = sunMode === 'moon' ? '#7a4548' : l.color;
+      sandCtx.beginPath();
+      sandCtx.moveTo(0, 7);
+      sandCtx.lineTo(-2, 2); sandCtx.lineTo(-9, 3); sandCtx.lineTo(-4, -1);
+      sandCtx.lineTo(-7, -7); sandCtx.lineTo(-1, -4); sandCtx.lineTo(0, -10);
+      sandCtx.lineTo(1, -4); sandCtx.lineTo(7, -7); sandCtx.lineTo(4, -1);
+      sandCtx.lineTo(9, 3); sandCtx.lineTo(2, 2);
+      sandCtx.closePath();
+      sandCtx.fill();
+    }
+    sandCtx.restore();
+  }
+
   function renderHeightFieldRegion(x0, y0, x1, y1) {
     var minX = Math.max(1, Math.floor(x0)), minY = Math.max(1, Math.floor(y0));
     var maxX = Math.min(sw - 2, Math.ceil(x1)), maxY = Math.min(sh - 2, Math.ceil(y1));
-    var d = imgData.data, baseR = 224, baseG = 214, baseB = 196, lx = -0.62, ly = -0.68, lz = 0.39;
+    var d = imgData.data;
+    var sun = sunPresets[sunMode] || sunPresets.morning;
+    var baseR = sun.baseR, baseG = sun.baseG, baseB = sun.baseB;
+    var lx = sun.lx, ly = sun.ly, lz = sun.lz;
+
     for (var y = minY; y <= maxY; y++) {
       var row = y * sw;
       for (var x = minX; x <= maxX; x++) {
         var idx = row + x;
-        var dx = (heightMap[idx + 1] - heightMap[idx - 1]) * 1.5;
-        var dy = (heightMap[idx + sw] - heightMap[idx - sw]) * 1.5;
+        var dx = (heightMap[idx + 1] - heightMap[idx - 1]) * 1.55;
+        var dy = (heightMap[idx + sw] - heightMap[idx - sw]) * 1.55;
         var invLen = 1 / Math.sqrt(dx * dx + dy * dy + 1);
         var dot = (-dx * invLen) * lx + (-dy * invLen) * ly + invLen * lz;
-        var shade = 0.74 + Math.max(-0.42, Math.min(0.46, dot)) * 0.64;
+        var shade = 0.74 + Math.max(-0.44, Math.min(0.48, dot)) * 0.66;
         var grain = (grainMap[idx] - 0.5) * 18;
         var p = idx * 4;
         d[p] = Math.max(0, Math.min(255, baseR * shade + grain));
         d[p + 1] = Math.max(0, Math.min(255, baseG * shade + grain * 0.95));
-        d[p + 2] = Math.max(0, Math.min(255, baseB * shade + grain * 0.85));
+        d[p + 2] = Math.max(0, Math.min(255, baseB * shade + grain * 0.88));
         d[p + 3] = 255;
       }
     }
     sandCtx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
+
+    // Draw fallen leaves on top of sand
+    leaves.forEach(function (l) { drawMapleLeaf(l, sun); });
+
+    // Draw faceted mossy granite stones
     stones.forEach(function (s) {
       sandCtx.save(); sandCtx.translate(s.x, s.y); sandCtx.rotate(s.rot);
-      sandCtx.beginPath(); sandCtx.ellipse(5, 6, s.r * 1.08, s.r * 0.82, 0, 0, Math.PI * 2);
-      sandCtx.fillStyle = 'rgba(42, 34, 24, 0.42)'; sandCtx.fill();
+      sandCtx.beginPath(); sandCtx.ellipse(sun.shX, sun.shY, s.r * 1.08, s.r * 0.82, 0, 0, Math.PI * 2);
+      sandCtx.fillStyle = sun.shCol; sandCtx.fill();
       sandCtx.beginPath();
       for (var i = 0; i <= 9; i++) {
         var a = (i / 9) * Math.PI * 2;
@@ -478,30 +471,44 @@
         if (i === 0) sandCtx.moveTo(px, py); else sandCtx.lineTo(px, py);
       }
       sandCtx.closePath();
-      var grad = sandCtx.createRadialGradient(-s.r * 0.3, -s.r * 0.32, s.r * 0.08, 0, 0, s.r * 1.15);
-      grad.addColorStop(0, '#938e84'); grad.addColorStop(0.52, '#5c5851'); grad.addColorStop(1, '#2f2d2a');
+      var gx = sun.lx < 0 ? -s.r * 0.3 : s.r * 0.3;
+      var grad = sandCtx.createRadialGradient(gx, -s.r * 0.32, s.r * 0.08, 0, 0, s.r * 1.15);
+      if (sunMode === 'moon') {
+        grad.addColorStop(0, '#7d8594'); grad.addColorStop(0.55, '#464d59'); grad.addColorStop(1, '#21252d');
+      } else {
+        grad.addColorStop(0, '#969086'); grad.addColorStop(0.52, '#5c5851'); grad.addColorStop(1, '#2f2d2a');
+      }
       sandCtx.fillStyle = grad; sandCtx.fill();
-      sandCtx.beginPath(); sandCtx.ellipse(-s.r * 0.22, -s.r * 0.16, s.r * 0.34, s.r * 0.2, 0.3, 0, Math.PI * 2);
-      sandCtx.fillStyle = 'rgba(92, 118, 70, 0.5)'; sandCtx.fill();
+      sandCtx.beginPath(); sandCtx.ellipse(gx * 0.7, -s.r * 0.16, s.r * 0.34, s.r * 0.2, 0.3, 0, Math.PI * 2);
+      sandCtx.fillStyle = sunMode === 'moon' ? 'rgba(72, 98, 76, 0.42)' : 'rgba(92, 118, 70, 0.52)';
+      sandCtx.fill();
       sandCtx.restore();
     });
   }
+
   function carveStoneRipples(cx, cy, r) {
     var maxR = r + 34, minX = Math.max(2, Math.floor(cx - maxR)), maxX = Math.min(sw - 3, Math.ceil(cx + maxR));
     var minY = Math.max(2, Math.floor(cy - maxR)), maxY = Math.min(sh - 3, Math.ceil(cy + maxR));
     for (var y = minY; y <= maxY; y++) {
       for (var x = minX; x <= maxX; x++) {
         var dist = Math.sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy) * 1.32);
-        if (dist > r * 0.85 && dist < maxR) { heightMap[y * sw + x] = Math.sin((dist - r) * 0.74) * 1.5 * (1 - (dist - r * 0.85) / (maxR - r * 0.85)); }
+        if (dist > r * 0.85 && dist < maxR) {
+          heightMap[y * sw + x] = Math.sin((dist - r) * 0.74) * 1.5 * (1 - (dist - r * 0.85) / (maxR - r * 0.85));
+        }
       }
     }
     renderHeightFieldRegion(minX - 2, minY - 2, maxX + 2, maxY + 2);
   }
+
   function stampRakeSegment(p1, p2) {
     var dx = p2.x - p1.x, dy = p2.y - p1.y, dist = Math.sqrt(dx * dx + dy * dy); if (dist < 1) return 0;
-    var nx = -dy / dist, ny = dx / dist, tines = rakeMode === '3' ? 3 : 5, spacing = rakeMode === '3' ? 12 : 7.5, radius = rakeMode === '3' ? 5.5 : 3.6;
+    var nx = -dy / dist, ny = dx / dist;
+    var tines = rakeMode === 'pen' ? 1 : rakeMode === '3' ? 3 : 5;
+    var spacing = rakeMode === '3' ? 12 : 7.5;
+    var radius = rakeMode === 'pen' ? 4.8 : rakeMode === '3' ? 5.5 : 3.6;
     var half = ((tines - 1) * spacing) / 2, steps = Math.ceil(dist / 2);
     var bMinX = sw, bMinY = sh, bMaxX = 0, bMaxY = 0;
+
     for (var s = 0; s <= steps; s++) {
       var t = s / steps, cx = p1.x + dx * t, cy = p1.y + dy * t;
       for (var i = 0; i < tines; i++) {
@@ -515,7 +522,8 @@
             var d = Math.sqrt((x - tx) * (x - tx) + (y - ty) * (y - ty));
             if (d < radius + 1.8) {
               var u = d / radius;
-              var target = u < 0.72 ? -1.68 * Math.cos(u * Math.PI * 0.69) : 0.98 * Math.sin(((u - 0.72) / 0.55) * Math.PI);
+              var depth = rakeMode === 'pen' ? -1.95 : -1.68;
+              var target = u < 0.72 ? depth * Math.cos(u * Math.PI * 0.69) : 1.05 * Math.sin(((u - 0.72) / 0.55) * Math.PI);
               heightMap[row + x] = heightMap[row + x] * 0.42 + target * 0.58;
             }
           }
@@ -525,6 +533,7 @@
     renderHeightFieldRegion(bMinX - 2, bMinY - 2, bMaxX + 2, bMaxY + 2);
     return dist;
   }
+
   function updateSandVelocityAudio(speed) {
     var ctx = ensureAudio(); if (!ctx) return;
     if (!sandSrc) {
@@ -539,6 +548,30 @@
     if (sandSpeedDecayTimer) clearTimeout(sandSpeedDecayTimer);
     sandSpeedDecayTimer = setTimeout(function () { if (sandGain && audioCtx) sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.035); }, 55);
   }
+
+  function applyZenPresetScene() {
+    if (!sandInit) return;
+    stones = [
+      { x: sw * 0.3, y: sh * 0.35, r: 24, rot: -0.22, seed: 1.4 },
+      { x: sw * 0.7, y: sh * 0.66, r: 18, rot: 0.4, seed: 3.1 },
+      { x: sw * 0.24, y: sh * 0.72, r: 13, rot: 0.15, seed: 5.2 }
+    ];
+    leaves = [
+      { x: sw * 0.56, y: sh * 0.28, rot: 0.4, scale: 1.15, kind: 'maple', color: '#b83c2a' },
+      { x: sw * 0.46, y: sh * 0.78, rot: -0.8, scale: 1.0, kind: 'maple', color: '#cf5e2e' },
+      { x: sw * 0.78, y: sh * 0.24, rot: 0.9, scale: 0.95, kind: 'sakura', color: '#f4cad6' }
+    ];
+    // Graceful flowing sinusoidal Kyoto sand waves
+    for (var y = 0; y < sh; y++) {
+      for (var x = 0; x < sw; x++) {
+        var curve = Math.sin(x * 0.018) * 14;
+        heightMap[y * sw + x] = Math.sin((y + curve) * 0.44) * 0.85 + (grainMap[y * sw + x] - 0.5) * 0.22;
+      }
+    }
+    renderHeightFieldRegion(0, 0, sw - 1, sh - 1);
+    stones.forEach(function (s) { carveStoneRipples(s.x, s.y, s.r); });
+  }
+
   function initSand3D() {
     if (sandInit) return;
     sw = sandCanvas.offsetWidth; sh = sandCanvas.offsetHeight;
@@ -547,22 +580,76 @@
     heightMap = new Float32Array(sw * sh); grainMap = new Float32Array(sw * sh);
     for (var i = 0; i < sw * sh; i++) grainMap[i] = Math.random();
     imgData = sandCtx.createImageData(sw, sh);
-    stones = [{ x: sw * 0.32, y: sh * 0.38, r: 22, rot: -0.2, seed: 1.2 }, { x: sw * 0.68, y: sh * 0.64, r: 17, rot: 0.35, seed: 3.4 }];
-    sandInit = true; resetHeightField();
-    stones.forEach(function (s) { carveStoneRipples(s.x, s.y, s.r); });
+    sandInit = true;
+    applyZenPresetScene();
   }
+
   function sandPt(e) { var r = sandCanvas.getBoundingClientRect(); return { x: (e.clientX - r.left) * (sw / r.width), y: (e.clientY - r.top) * (sh / r.height) }; }
+  function findStoneAt(pt) {
+    for (var i = stones.length - 1; i >= 0; i--) {
+      var s = stones[i];
+      if (Math.hypot(pt.x - s.x, pt.y - s.y) <= s.r + 8) return s;
+    }
+    return null;
+  }
+
   sandCanvas.addEventListener('pointerdown', function (e) {
     e.preventDefault(); var pt = sandPt(e);
+    if (rakeMode === 'leaf') {
+      var isSakura = Math.random() < 0.35;
+      leaves.push({
+        x: pt.x, y: pt.y, rot: (Math.random() - 0.5) * Math.PI * 2,
+        scale: 0.95 + Math.random() * 0.35, kind: isSakura ? 'sakura' : 'maple',
+        color: Math.random() < 0.5 ? '#b83c2a' : '#d1602a'
+      });
+      renderHeightFieldRegion(pt.x - 18, pt.y - 18, pt.x + 18, pt.y + 18);
+      var ctx = ensureAudio();
+      if (ctx) playNoiseBurst(ctx, ctx.currentTime, 3800, 1.8, 0.025, 0.08);
+      triggerHaptic('light');
+      return;
+    }
     if (rakeMode === 'stone') {
+      var hit = findStoneAt(pt);
+      if (hit) {
+        draggingStone = hit;
+        if (sandCanvas.setPointerCapture) sandCanvas.setPointerCapture(e.pointerId);
+        triggerHaptic('light');
+        return;
+      }
       var s = { x: pt.x, y: pt.y, r: 15 + Math.random() * 11, rot: (Math.random() - 0.5) * 0.8, seed: Math.random() * 6 };
-      stones.push(s); carveStoneRipples(s.x, s.y, s.r); playKeyDown('pebble', true); triggerHaptic('medium'); return;
+      stones.push(s); carveStoneRipples(s.x, s.y, s.r); playKeyDown('pebble', true); triggerHaptic('medium');
+      return;
     }
     raking = true; lastPt = pt; if (sandCanvas.setPointerCapture) sandCanvas.setPointerCapture(e.pointerId); triggerHaptic('light');
   });
-  sandCanvas.addEventListener('pointermove', function (e) { if (!raking || !lastPt) return; var pt = sandPt(e); var dist = stampRakeSegment(lastPt, pt); if (dist > 0) updateSandVelocityAudio(dist); lastPt = pt; });
-  function endRake() { raking = false; lastPt = null; if (sandGain && audioCtx) sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.035); }
+
+  sandCanvas.addEventListener('pointermove', function (e) {
+    var pt = sandPt(e);
+    if (draggingStone) {
+      var ox = draggingStone.x, oy = draggingStone.y, or = draggingStone.r + 12;
+      draggingStone.x = Math.max(20, Math.min(sw - 20, pt.x));
+      draggingStone.y = Math.max(20, Math.min(sh - 20, pt.y));
+      renderHeightFieldRegion(Math.min(ox, draggingStone.x) - or, Math.min(oy, draggingStone.y) - or, Math.max(ox, draggingStone.x) + or, Math.max(oy, draggingStone.y) + or);
+      return;
+    }
+    if (!raking || !lastPt) return;
+    var dist = stampRakeSegment(lastPt, pt);
+    if (dist > 0) updateSandVelocityAudio(dist);
+    lastPt = pt;
+  });
+
+  function endRake() {
+    if (draggingStone) {
+      carveStoneRipples(draggingStone.x, draggingStone.y, draggingStone.r);
+      playKeyDown('pebble', true);
+      triggerHaptic('medium');
+      draggingStone = null;
+    }
+    raking = false; lastPt = null;
+    if (sandGain && audioCtx) sandGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.035);
+  }
   sandCanvas.addEventListener('pointerup', endRake); sandCanvas.addEventListener('pointercancel', endRake);
+
   Array.prototype.forEach.call(document.querySelectorAll('[data-rake]'), function (btn) {
     btn.addEventListener('click', function () {
       rakeMode = btn.getAttribute('data-rake');
@@ -570,10 +657,27 @@
       triggerHaptic('light');
     });
   });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-sun]'), function (btn) {
+    btn.addEventListener('click', function () {
+      sunMode = btn.getAttribute('data-sun');
+      Array.prototype.forEach.call(document.querySelectorAll('[data-sun]'), function (b) { b.classList.toggle('active', b === btn); });
+      if (sandInit) renderHeightFieldRegion(0, 0, sw - 1, sh - 1);
+      triggerHaptic('light');
+    });
+  });
+
+  document.getElementById('btn-zen-preset').addEventListener('click', function () {
+    applyZenPresetScene();
+    var ctx = ensureAudio();
+    if (ctx) playNoiseBurst(ctx, ctx.currentTime, 1800, 0.9, 0.25, 0.12);
+    triggerHaptic('medium');
+  });
+
   var sweeping = false;
   document.getElementById('btn-smooth-sand').addEventListener('click', function () {
     if (sweeping || !sandInit) return;
-    sweeping = true; stones = []; triggerHaptic('medium');
+    sweeping = true; stones = []; leaves = []; triggerHaptic('medium');
     var ctx = ensureAudio(); if (ctx) playNoiseBurst(ctx, ctx.currentTime, 1500, 0.7, 0.45, 0.14);
     var sweepX = 0; sandSweeper.style.opacity = '1';
     function stepSweep() {
@@ -929,13 +1033,6 @@
   // Unified 60fps Physics Loop
   // =========================================================
   function frameLoop() {
-    if (deskMode === '3d' && !activeObject) {
-      if (Math.abs(targetRotX - deskRotX) > 0.04 || Math.abs(targetRotZ - deskRotZ) > 0.04) {
-        deskRotX += (targetRotX - deskRotX) * 0.16;
-        deskRotZ += (targetRotZ - deskRotZ) * 0.16;
-        desk3dBoard.style.transform = 'rotateX(' + deskRotX.toFixed(2) + 'deg) rotateZ(' + deskRotZ.toFixed(2) + 'deg) translateY(8px)';
-      }
-    }
     if (Math.abs(dialTargetDeg - dialCurrentDeg) > 0.05) {
       dialCurrentDeg += (dialTargetDeg - dialCurrentDeg) * 0.24;
       rotaryIndicator.style.transform = 'rotate(' + dialCurrentDeg.toFixed(2) + 'deg)';

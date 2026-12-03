@@ -13,9 +13,6 @@
     <button id="btn-back-desk" type="button" class="float-pill back-pill hidden" aria-label="放回桌面">
       <span>← 放回桌面</span>
     </button>
-    <button id="btn-view-mode" type="button" class="float-pill" aria-label="切换桌面视图">
-      <span id="view-mode-label">切换平铺</span>
-    </button>
     <div class="spacer"></div>
     <button id="btn-mute" type="button" class="float-pill" aria-pressed="false" aria-label="开关声音">
       <span class="mute-dot"></span>
@@ -24,118 +21,9 @@
   </div>
 
   <!-- ========================================================= -->
-  <!-- VIEW 1A: 3D PERSPECTIVE WOODEN DESK (PICK UP OBJECTS)     -->
+  <!-- VIEW 1: OVERHEAD FLAT-LAY DESK (1 ITEM = 1 PROP)          -->
   <!-- ========================================================= -->
-  <section id="desk-3d-view" class="desk-3d-view active" aria-label="3D 实景桌面">
-    <div class="room-ambient" aria-hidden="true"></div>
-    <div class="desk-3d-hint">拖动旋转视角 · 轻点物件拿起来玩</div>
-
-    <div id="desk-3d-viewport" class="desk-3d-viewport">
-      <div id="desk-3d-board" class="desk-3d-board">
-        <!-- 3D Wooden Slab Front Bevel Thickness -->
-        <div class="table-front-edge" aria-hidden="true"></div>
-        <!-- Warm Window Sunlight Beam -->
-        <div class="table-sunbeam" aria-hidden="true"></div>
-
-        <!-- 10 Physical 3D Props Placed on the Wooden Tabletop -->
-        <button type="button" class="prop-3d p-kb" data-open="keyboard" aria-label="CNC 机械键盘">
-          <div class="prop-body mini-kb">
-            <span class="m-screw tl"></span><span class="m-screw tr"></span>
-            <span class="m-screw bl"></span><span class="m-screw br"></span>
-            <div class="m-kb-well">
-              <span class="m-key acc"></span><span class="m-key"></span><span class="m-key"></span><span class="m-key mod"></span>
-              <span class="m-key"></span><span class="m-key"></span><span class="m-key"></span><span class="m-key mod"></span>
-              <span class="m-key space"></span>
-            </div>
-          </div>
-          <span class="prop-tag">机械键盘</span>
-        </button>
-
-        <button type="button" class="prop-3d p-console" data-open="fidget" aria-label="金属开关台">
-          <div class="prop-body mini-console">
-            <div class="m-toggles">
-              <span class="m-tog"><i class="m-led on"></i><b></b></span>
-              <span class="m-tog"><i class="m-led"></i><b></b></span>
-              <span class="m-tog"><i class="m-led on"></i><b></b></span>
-            </div>
-            <div class="m-lower"><span class="m-dial"></span><span class="m-shutter"></span></div>
-          </div>
-          <span class="prop-tag">开关台</span>
-        </button>
-
-        <button type="button" class="prop-3d p-sand" data-open="sand" aria-label="枯山水沙盘">
-          <div class="prop-body mini-sand">
-            <div class="m-sand-inner"><span class="m-stone"></span></div>
-          </div>
-          <span class="prop-tag">枯山水</span>
-        </button>
-
-        <button type="button" class="prop-3d p-handpan" data-open="handpan" aria-label="氮化钢空灵鼓">
-          <div class="prop-body mini-handpan">
-            <span class="m-ding"></span>
-            <span class="m-dimple d1"></span><span class="m-dimple d2"></span>
-            <span class="m-dimple d3"></span><span class="m-dimple d4"></span>
-            <span class="m-dimple d5"></span><span class="m-dimple d6"></span>
-          </div>
-          <span class="prop-tag">空灵鼓</span>
-        </button>
-
-        <button type="button" class="prop-3d p-kalimba" data-open="kalimba" aria-label="胡桃木拇指琴">
-          <div class="prop-body mini-kalimba">
-            <span class="mk-hole"></span><span class="mk-bar"></span>
-            <div class="mk-tines"><i style="height:22px"></i><i style="height:30px"></i><i style="height:36px"></i><i style="height:30px"></i><i style="height:22px"></i></div>
-          </div>
-          <span class="prop-tag">拇指琴</span>
-        </button>
-
-        <button type="button" class="prop-3d p-chime" data-open="chime" aria-label="吹制玻璃风铃">
-          <div class="prop-body mini-chime-3d">
-            <span class="mc-bell"></span><span class="mc-strip"></span>
-          </div>
-          <span class="prop-tag">风铃</span>
-        </button>
-
-        <button type="button" class="prop-3d p-bowl" data-open="bowl" aria-label="锤纹黄铜颂钵">
-          <div class="prop-body m-bowl"><i></i></div>
-          <span class="prop-tag">颂钵</span>
-        </button>
-
-        <button type="button" class="prop-3d p-fish" data-open="fish" aria-label="香樟木鱼">
-          <div class="prop-body mini-fish-3d">
-            <svg width="78" height="64" viewBox="0 0 142 118" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <defs><radialGradient id="w3d" cx="38%" cy="32%" r="68%"><stop offset="0%" stop-color="#c98e5b"/><stop offset="52%" stop-color="#8b552c"/><stop offset="100%" stop-color="#4e2d15"/></radialGradient></defs>
-              <path d="M22 62C22 32 45 16 74 16C104 16 122 35 122 62C122 86 102 98 72 98C42 98 22 86 22 62Z" fill="url(#w3d)" stroke="#3d220f" stroke-width="2.5"/>
-              <path d="M68 60H118" stroke="#261306" stroke-width="8" stroke-linecap="round"/>
-              <circle cx="64" cy="60" r="8" fill="#261306"/>
-            </svg>
-          </div>
-          <span class="prop-tag">木鱼</span>
-        </button>
-
-        <button type="button" class="prop-3d p-beat" data-open="beat" aria-label="口袋节奏机">
-          <div class="prop-body mini-synth">
-            <div class="m-oled">86 BPM</div>
-            <div class="m-pads wide-pads">
-              <i class="p-amber"></i><i></i><i class="p-blue"></i><i></i><i class="p-red"></i><i></i><i class="p-green"></i><i></i>
-            </div>
-          </div>
-          <span class="prop-tag">节奏机</span>
-        </button>
-
-        <button type="button" class="prop-3d p-bubble" data-open="bubble" aria-label="透明气泡膜">
-          <div class="prop-body mini-bubbles">
-            <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-          </div>
-          <span class="prop-tag">气泡膜</span>
-        </button>
-      </div>
-    </div>
-  </section>
-
-  <!-- ========================================================= -->
-  <!-- VIEW 1B: OVERHEAD FLAT-LAY DESK (FALLBACK / ALTERNATIVE)  -->
-  <!-- ========================================================= -->
-  <main id="desk-view" class="desk-view" aria-label="俯拍平铺桌面">
+  <main id="desk-view" class="desk-view active" aria-label="静物桌面">
     <div class="desk-canvas">
       <div class="desk-note">轻点任意物件 · 拿起来独享全屏</div>
 
@@ -323,13 +211,25 @@
           <div class="rim-group">
             <button type="button" data-rake="5" class="rim-tool active">五齿耙</button>
             <button type="button" data-rake="3" class="rim-tool">三齿耙</button>
-            <button type="button" data-rake="stone" class="rim-tool">放苔石</button>
+            <button type="button" data-rake="pen" class="rim-tool">竹笔</button>
+            <button type="button" data-rake="stone" class="rim-tool">苔石</button>
+            <button type="button" data-rake="leaf" class="rim-tool">落枫</button>
           </div>
-          <button id="btn-smooth-sand" type="button" class="rim-tool">推板抚平</button>
         </div>
         <div class="hinoki-inner full-sand-inner">
           <canvas id="sand-canvas" class="sand-canvas"></canvas>
           <div id="sand-sweeper" class="sand-sweeper" aria-hidden="true"></div>
+        </div>
+        <div class="rim-tools rim-bottom">
+          <div class="rim-group">
+            <button type="button" data-sun="morning" class="rim-tool sun-btn active">晨光</button>
+            <button type="button" data-sun="dusk" class="rim-tool sun-btn">暮色</button>
+            <button type="button" data-sun="moon" class="rim-tool sun-btn">月影</button>
+          </div>
+          <div class="rim-group">
+            <button id="btn-zen-preset" type="button" class="rim-tool">造景</button>
+            <button id="btn-smooth-sand" type="button" class="rim-tool">推板抚平</button>
+          </div>
         </div>
       </div>
     </section>
